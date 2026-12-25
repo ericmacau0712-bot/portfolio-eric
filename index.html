@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#000000">
   <meta name="author" content="梁振东">
   <title>作品集 · 梁振东 · 武汉大学</title>
-  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/site.css?v=d77b7348">
   <script defer src="assets/vendor.js"></script>
-  <script defer src="assets/portfolio.js"></script>
+  <script defer src="assets/portfolio.js?v=1be50d25"></script>
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
@@ -77,6 +77,25 @@
       <h3>制作思路</h3>
       <p>我想用十秒拍出落后的滋味。比分牌上是 <span style="white-space:nowrap">53 比 24</span>，镜头切到替补席，一名队员望向球场，又慢慢低下头。</p>
     </article>
+    <article id="work-4" aria-labelledby="name4">
+      <p class="where"><span>04</span>中国澳门 · 大三巴牌坊</p>
+      <h2 id="name4">见报作品</h2>
+      <p class="credit">《澳门文化旅游报》<b>署名　振東</b></p>
+      <h3>写作思路</h3>
+      <p>我用老钟的滴答声串起书舍的故事。写「躺平」时，我把结尾留给一位博主想起母亲为他盖被子的那一刻。</p>
+      <div class="press-list">
+        <button type="button" data-story="0" aria-haspopup="dialog">
+          <span class="issue"><time datetime="2025-04-20">2025.04.20</time><span>A3　小城百态</span></span>
+          <strong>武汉又合书舍</strong>
+          <span class="read-now">阅读<svg aria-hidden="true"><use href="#arrow"/></svg></span>
+        </button>
+        <button type="button" data-story="1" aria-haspopup="dialog">
+          <span class="issue"><time datetime="2025-12-20">2025.12.20</time><span>A4　镜海人家</span></span>
+          <strong>中庸之道与「躺平」现象</strong>
+          <span class="read-now">阅读<svg aria-hidden="true"><use href="#arrow"/></svg></span>
+        </button>
+      </div>
+    </article>
   </main>
   <button id="screen" aria-label="点击播放" hidden>
     <span class="playmark"><i><svg><use href="#play"/></svg></i><span id="prompt"></span></span>
@@ -86,6 +105,7 @@
       <button data-go="1"><span>01</span>由布岳</button>
       <button data-go="2"><span>02</span>磐安</button>
       <button data-go="3"><span>03</span>武汉大学</button>
+      <button data-go="4"><span>04</span>澳门</button>
     </nav>
     <div class="steps"><button class="ring" id="prev" aria-label="上一页"><svg><use href="#arrow"/></svg></button><button class="ring" id="next" aria-label="下一页"><svg><use href="#arrow"/></svg></button></div>
   </footer>
@@ -99,7 +119,40 @@
     <button data-go="1"><span>01</span>火影跑<small>由布岳</small></button>
     <button data-go="2"><span>02</span>他乡重阳<small>磐安</small></button>
     <button data-go="3"><span>03</span>薪火腾飞<small>武汉大学</small></button>
+    <button data-go="4"><span>04</span>见报作品<small>澳门</small></button>
   </nav>
+</dialog>
+<dialog id="reader" aria-labelledby="story-title" data-lenis-prevent>
+  <div class="reading-room">
+    <div class="press-head">
+      <span class="masthead" lang="zh-Hant">澳門文化旅遊報</span>
+      <div class="press-tools">
+        <button class="switch-view" type="button">查看原报</button>
+        <button class="other-story" type="button"><span>下一篇</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        <button class="ring close-press" type="button" aria-label="关闭阅读" autofocus><svg aria-hidden="true"><use href="#x"/></svg></button>
+      </div>
+    </div>
+    <div class="spread">
+      <section class="newsprint" aria-label="见报原版">
+        <div class="scan-scroll" tabindex="0" aria-label="报纸原版，点击放大或还原">
+          <div class="scan-page"><img alt="" draggable="false"><span class="cutline" aria-hidden="true"></span></div>
+        </div>
+        <div class="print-tools">
+          <span class="page-key"></span>
+          <button type="button" class="magnify" aria-pressed="false">放大原文</button>
+        </div>
+      </section>
+      <article tabindex="0" class="reading" lang="zh-Hant">
+        <header>
+          <div class="folio"><span class="edition"></span><time></time></div>
+          <h2 id="story-title"></h2>
+          <div class="by"></div>
+        </header>
+        <div class="copy"></div>
+        <div class="colophon">澳門文化旅遊報</div>
+      </article>
+    </div>
+  </div>
 </dialog>
 </body>
 </html>

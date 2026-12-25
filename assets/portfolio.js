@@ -727,6 +727,366 @@ function buildArena(T, g, helpers) {
 }
 
 
+// Ruínas de São Paulo. A free-standing stone front, viewed from the Largo.
+// +Z faces the steps. The three doors and the clerestory are real openings.
+function buildMacau(T,g,opts={}) {
+  const pi=Math.PI, sin=Math.sin, cos=Math.cos, sides=[-1,1];
+  const blocks=[],shafts=[],beads=[],spires=[],slabs=[],tones=[];
+  let seed=1622;
+  const rnd=()=>((seed=1664525*seed+1013904223>>>0)/4294967296);
+  const colors=new Map(), dummy=new T.Object3D();
+  function gray(c){
+    c=Math.max(0,Math.min(255,Math.round(c)));
+    if(!colors.has(c))colors.set(c,new T.Color(c*0x010101));
+    return colors.get(c);
+  }
+  function part(list,x,y,z,w,h,d,c,az=0,ax=0){
+    dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(ax,0,az);
+    dummy.updateMatrix();list.push([dummy.matrix.clone(),gray(c)]);
+  }
+  const box=(...a)=>part(blocks,...a),oval=(...a)=>part(beads,...a);
+  const round=(x,y,z,r,h,c)=>part(shafts,x,y,z,r,h,r,c);
+  function rod(x,y,X,Y,z,w,d,c){
+    box((x+X)/2,(y+Y)/2,z,Math.hypot(X-x,Y-y)+.002,w,d,c,Math.atan2(Y-y,X-x));
+  }
+  // Individual voussoirs and carved polygons are combined into one stone mesh.
+  function poly(p,z,d,c){
+    const shape=new T.Shape(p.map(([x,y])=>new T.Vector2(x,y)));
+    const stone=new T.ExtrudeGeometry(shape,{depth:d,bevelEnabled:false,steps:1});
+    const a=stone.attributes.position,q=gray(c);
+    for(let i=0;i<a.count;i++){
+      slabs.push(a.getX(i),a.getY(i),a.getZ(i)+z-d);
+      tones.push(q.r,q.g,q.b);
+    }
+    stone.dispose();
+  }
+  function arc(x,y,rx,ry,z,w,c,start=0,end=pi,n=14){
+    for(let i=0;i<n;i++){
+      const a=start+(end-start)*i/n,b=a+(end-start)/n;
+      rod(x+rx*cos(a),y+ry*sin(a),x+rx*cos(b),y+ry*sin(b),z,w,w,c);
+    }
+  }
+  function scroll(x,y,z,r,s){
+    let X=x+s*r,Y=y;
+    for(let i=1;i<=27;i++){
+      const t=i/27,a=3.7*pi*t,R=r*(1-.91*t),xx=x+s*R*cos(a),yy=y+R*sin(a);
+      rod(X,Y,xx,yy,z,r*(.19-.09*t),.064,173-19*t);
+      X=xx;Y=yy;
+    }
+    oval(x,y,z+.012,.065,.063,.045,139);
+  }
+  function finial(x,y,z,h,w){
+    box(x,y+.052,z,w,.106,w,131);
+    box(x,y+.119,z,w*1.08,.04,w*1.08,183);
+    part(spires,x,y+h*.52,z,w*.57,h-.22,w*.57,147);
+    round(x,y+h-.07,z,w*.29,.07,125);
+    oval(x,y+h,z,w*.38,w*.39,w*.38,186);
+  }
+  // An ashlar pier with a dark bedding joint behind its individual blocks.
+  function pier(a,b,lo,hi,c,n){
+    const w=b-a,h=hi-lo,x=(a+b)/2;
+    box(x,lo+h/2,-.46,w,h,.84,c-30);
+    for(let i=0;i<n;i++){
+      const yy=lo+(i+.5)*h/n,cut=w>1.24?w*(.29+.39*rnd()):w;
+      for(const [L,R] of [[a,a+cut],[a+cut,b]])if(R-L>.01){
+        box((L+R)/2,yy,-.038+.004*rnd(),R-L-.009,h/n-.011,.076,c-12+18*rnd()-(i===n-1?25:0));
+      }
+    }
+  }
+  function framed(x,y,w,h,z,c){
+    box(x,y,z,w,h,.054,c);
+    box(x,y,z+.032,w-.08,h-.081,.024,c-46);
+    box(x,y,z+.052,w-.126,h-.133,.019,c-12);
+  }
+  // Capital, torus and plinth. The pilaster backs cast a sculpted dark reveal.
+  function column(x,lo,hi,r,scale=1){
+    const z=.155+r*.51,base=lo+(hi-lo)*.206,cap=hi-r*1.58;
+    box(x+.037,(hi+lo)/2,.041,r*3.29,hi-lo,.088,78);
+    box(x,(hi+lo)/2,.11,r*2.59,hi-lo,.156,124);
+    box(x,(base+lo)/2,.244,r*2.86,base-lo,.52,161);
+    if(base-lo>.295)framed(x,(base+lo)/2,r*2.3,base-lo-.061,.506,159);
+    for(const [dy,wd,h,c] of [[0,3.22,.44,178],[.37,2.91,.28,112],[.57,3.09,.19,189]]){
+      box(x,base+dy*r,.242,r*wd,h*r,.588,c);
+    }
+    const foot=base+.8*r;
+    part(shafts,x,(cap+foot)/2,z,r,cap-foot,r,166*scale);
+    for(const [yy,w,h,c] of [[foot,1.33,.26,112],[foot+.24*r,1.23,.24,196],[foot+.46*r,1.04,.12,124],[cap-.23*r,1.066,.132,110],[cap,1.2,.28,193],[cap+.23*r,1.05,.24,118],[cap+.59*r,1.32,.35,152]]){
+      round(x,yy,z,w*r,h*r,c);
+    }
+    for(let k=-2;k<=2;k++){
+      const a=k*.604;
+      oval(x+sin(a)*r,cap+.56*r,z+cos(a)*r,.25*r,.53*r,.27*r,k%2?141:176,-a*.22);
+    }
+    box(x,cap+.94*r,z,2.98*r,.29*r,3.03*r,169);
+    box(x,cap+1.26*r,z,3.15*r,.39*r,3.22*r,108);
+    box(x,cap+1.46*r,z,3.44*r,.22*r,3.48*r,185);
+  }
+  function ledge(y,half,posts,sc){
+    for(const [dy,h,z,c] of [[-.17,.086,.058,69],[-.105,.053,.18,174],[-.044,.082,.127,119],[.023,.059,.247,88],[.091,.094,.31,158],[.162,.058,.41,191]]){
+      const reach=(z-.14)*sc;
+      box(0,y+dy*sc,(reach-.59)*.5,2*half+reach,h*sc,.875+reach,c);
+      for(const x of posts)box(x,y+dy*sc,.326,.51*sc+z*.48,h*sc,.44+z*sc,c+5);
+    }
+    for(let i=-Math.floor(half/.24);i<=Math.floor(half/.24);i++)
+      box(i*.24,y-.009*sc,.31,.119*sc,.074*sc,.117,154);
+  }
+  // Fan-shaped recesses and dark bronze figures with draped folds and aureoles.
+  function saint(x,y,k,winged=false){
+    const w=.399*k,h=.91*k,r=.35*k;
+    box(x,y+h*.5,.032,2*w,h,.074,53);
+    const dome=[[x-w,y+h],[x+w,y+h]];
+    for(let i=1;i<14;i++)dome.push([x+w*cos(i*pi/14),y+h+r*sin(i*pi/14)]);
+    poly(dome,.071,.07,95);
+    for(let i=1;i<13;i++){
+      const a=i*pi/13;
+      rod(x,y+h-.22*k,x+w*.95*cos(a),y+h+r*.96*sin(a),.091,.022*k,.032,145);
+    }
+    for(const s of sides){
+      box(x+s*(w+.036*k),y+h/2,.088,.067*k,h,.111,164);
+      box(x+s*(w+.049*k),y+h,.114,.145*k,.05*k,.148,181);
+    }
+    arc(x,y+h,w+.033*k,r+.033*k,.099,.078*k,172);
+    arc(x,y+h,w-.026*k,r-.028*k,.084,.031*k,60);
+    box(x,y-.033*k,.123,1.01*k,.105*k,.32,186);
+    box(x,y-.11*k,.083,.846*k,.073*k,.271,98);
+    box(x,y+.053*k,.134,.62*k,.106*k,.273,114);
+    arc(x,y+.86*k,.162*k,.157*k,.148,.021*k,175,0,2*pi,15);
+    oval(x,y+.84*k,.2,.091*k,.114*k,.081*k,60);
+    oval(x-.017*k,y+.82*k,.249,.065*k,.073*k,.058*k,114);
+    oval(x,y+.61*k,.191,.166*k,.187*k,.102*k,84);
+    poly([[x-.124*k,y+.568*k],[x+.112*k,y+.606*k],[x+.208*k,y+.106*k],[x-.18*k,y+.111*k]],.239,.144,69);
+    for(let i=-2;i<=2;i++)
+      rod(x+.043*k*i,y+.534*k,x+.073*k*i,y+.123*k,.255,.042*k,.045,i%2?49:99);
+    for(const s of sides){
+      oval(x+s*.152*k,y+.606*k,.222,.062*k,.13*k,.064*k,72,.34*s);
+      rod(x+s*.176*k,y+.536*k,x+s*(winged?.298:.06)*k,y+.65*k,.303,.065*k,.071*k,109);
+      if(winged)for(let i=0;i<6;i++){
+        const a=pi*.5+s*(.4+i*.32);
+        rod(x+cos(a)*.185*k,y+.856*k+sin(a)*.183*k,x+cos(a)*.26*k,y+.856*k+sin(a)*.26*k,.124,.022,.02,181);
+      }
+    }
+    rod(x-.142*k,y+.69*k,x+.108*k,y+.42*k,.295,.062*k,.042*k,89);
+  }
+  // Long treads and staggered joints catch the grazing key light.
+  const floor=1.16;
+  box(0,.525,-1.15,14.25,1.1,5.0,79);
+  box(0,1.108,-1.14,14.28,.104,5.025,147);
+  for(let i=0;i<12;i++){
+    const top=floor*(12-i)/12,z=1.5+i*.328;
+    box(0,top/2-.022,z,13.89,top,.334,75+i%2*14);
+    for(let j=0;j<12;j++){
+      box((j-5.5)*1.156,top-.019,z+.012,1.148,.039,.349,132+22*rnd());
+    }
+  }
+  for(const s of sides){
+    box(7.075*s,.709,3.246,.35,.246,4.13,141,Math.atan2(floor,3.94));
+    for(let j=0;j<12;j++)box(s*7.075,.5*floor*(12-j)/12,1.5+.328*j,.346,floor*(12-j)/12,.335,96);
+    for(const [z,y] of [[1.27,1.16],[5.27,.097]]){
+      box(s*7.075,y+.072,z,.445,.446,.454,125);
+      box(s*7.075,y+.327,z,.493,.071,.505,177);
+      oval(s*7.075,y+.451,z,.134,.134,.134,153);
+    }
+  }
+  const lowerPosts=[1.38,2.62,3.5,5.57,6.38],both=a=>a.concat(a.map(x=>-x));
+  // The lower register has three squared stone lintels, with a lattice at either side.
+  for(const s of sides){
+    for(const [a,b] of [[.88,3.94],[5.16,6.61]])pier(s===1?a:-b,s===1?b:-a,floor,4.28,128,10);
+    for(const x of lowerPosts)column(x*s,floor,4.16,.163,x===6.38?.89:1);
+    for(let j=0;j<3;j++)framed(2.014*s,1.752+.899*j,.594,.694,.06,130);
+    for(let j=0;j<5;j++)box(s*3.083,1.464+j*.544,.082,.318,.309,.077,147,pi/4);
+  }
+  for(const x of [-4.55,0,4.55]){
+    const w=x?1.22:1.76,h=x?1.848:2.173,y=floor+h;
+    pier(x-w/2,x+w/2,y,4.28,135,4);
+    for(const s of sides){
+      for(let i=0;i<3;i++)box(x+s*(w/2+.026+i*.058),floor+h/2,.052,.055,h,.29-i*.051,[174,87,155][i]);
+    }
+    box(x,y+.048,.092,w+.376,.096,.31,164);
+    box(x,y+.119,.135,w+.461,.044,.379,193);
+    box(x,y+.176,.066,w+.372,.056,.235,78);
+    if(x){
+      for(let i=1;i<11;i++)box(x-.61+i*.111,floor+h/2,-.061,.026,h,.055,66);
+      for(let i=0;i<5;i++)box(x,floor+.131+.407*i,-.064,w,.028,.047,92);
+      box(x,floor+h/2,-.038,.049,h,.047,121);
+      arc(x,3.675,.369,.294,.09,.051,178,0,pi*2,18);
+      arc(x,3.675,.315,.247,.075,.029,83,0,pi*2,18);
+      for(let j=0;j<8;j++)oval(x+.463*cos(j*pi/4),3.675+.315*sin(j*pi/4),.065,.078,.037,.043,155,j*pi/4);
+    }
+  }
+  // Inscribed stone cartouche above the central entrance, drawn without a texture.
+  const alphabet={M:'0600234046',A:'062046 1333',T:'0040 2026',E:'40000646 0333',R:'06003041423303 2346',D:'06003041453606',I:'0040 2026 0646',H:'0006 0343 4046',S:'400003434606'};
+  function letters(word,y,center,dx,z,c){
+    const u=dx/6.38;
+    for(let i=0;i<word.length;i++){
+      const x=center+(i-(word.length-1)*.5)*dx-2*u;
+      for(const path of (alphabet[word[i]]||'').split(' ')){
+        for(let j=0;j<path.length-2;j+=2)rod(x+path[j]*u,y+(3-path[j+1])*u,x+path[j+2]*u,y+(3-path[j+3])*u,z,u*.72,.032,c);
+      }
+    }
+  }
+  framed(0,3.803,2.024,.427,.067,152);
+  letters('MATER DEI',3.796,0,.194,.146,47);
+  for(const s of sides)letters('IHS',3.683,4.55*s,.149,.151,185);
+  ledge(4.29,6.72,both(lowerPosts),1);
+  // Three rounded upper openings. Radial stone reveals remain visible in parallax.
+  for(const x of [-4.55,0,4.55]){
+    const w=x?.486:.694,y=x?5.71:5.843,h=x?.386:.464;
+    const p=[[x-w,6.909],[x-w,y]];
+    for(let j=1;j<=18;j++)p.push([x-w*cos(j*pi/18),y+h*sin(j*pi/18)]);
+    p.push([x+w,6.909]);
+    poly(p,0,.834,122);
+    const lintel=y+h+.249;
+    for(const s of sides) {
+      box(x+s*(w+.047),(y+4.394)/2,.076,.106,y-4.393,.207,163);
+      box(x+s*(w+.146),(lintel+4.394)/2,.086,.103,lintel-4.393,.278,122);
+      box(x+s*(w+.091),y,.146,.206,.059,.257,184);
+      box(x+s*(w+.121),lintel-.092,.186,.15,.148,.227,146);
+    }
+    arc(x,y,w+.042,h+.041,.097,.105,153);
+    arc(x,y,w+.106,h+.115,.046,.038,72);
+    for(let i=1;i<8;i++){
+      const a=i*pi/8;
+      rod(x+(w+.01)*cos(a),y+(h+.01)*sin(a),x+(w+.104)*cos(a),y+(h+.105)*sin(a),.152,.016,.019,93);
+    }
+    box(x,lintel-.04,.113,2*w+.488,.104,.332,95);
+    box(x,lintel+.03,.157,2*w+.551,.072,.374,169);
+    box(x,lintel+.096,.192,2*w+.638,.049,.436,187);
+    box(x,4.504,.142,2*w+.337,.119,.372,116);
+    oval(x,lintel-.14,.191,.095,.112,.074,186);
+  }
+  for(const s of sides) {
+    for(const [a,b] of [[.694,4.064],[5.036,6.61]])pier(s===1?a:-b,s===1?b:-a,4.414,6.91,131,8);
+    for(const x of lowerPosts)column(x*s,4.465,6.812,.129);
+    saint(s*2.024,4.964,1.05);
+    saint(s*5.985,4.964,.833);
+    for(const x of [2.024,5.985])framed(x*s,4.693,x<3?.79:.62,.311,.125,158);
+    for(let j=0;j<7;j++)box(s*3.074,4.663+j*.313,.067,.212,.217,.117,j%2?112:165,pi/4);
+  }
+  ledge(6.916,6.71,both(lowerPosts),.869);
+  // Baroque shoulders. A carved spiral closes each concave ramp.
+  function shoulder(sign,x,y,w,h){
+    const p=[[sign*x,y],[sign*(x+w),y]];
+    // Sweep the profile from the low outboard scroll toward the central tower.
+    for(let i=0;i<=14;i++) {
+      const t=i/14;
+      p.push([sign*(x+w*(1-sin(pi*t/2))),y+h*(1-cos(pi*t/2))+.265*h]);
+    }
+    poly(p,.025,.585,117);
+    for(let j=3;j<p.length;j++){
+      const [a,b]=p[j-1],[c,d]=p[j];
+      rod(a,b,c,d,.087,.087,.229,169);
+      rod(a,b-.095,c,d-.095,.075,.046,.133,69);
+    }
+  }
+  function flower(x,y,z,r){
+    for(let i=0;i<8;i++){
+      const a=i*pi/4;
+      oval(x+r*.61*cos(a),y+r*.61*sin(a),z,r*.453,r*.221,.061,i%2?136:171,a);
+    }
+    oval(x,y,z+.034,.37*r,.37*r,.064,107);
+  }
+  pier(-3.434,3.434,7.02,8.558,136,6);
+  saint(0,7.172,1.028,true);
+  for(const s of sides){
+    shoulder(s,3.337,7.036,1.851,1.092);
+    scroll(4.702*s,7.326,.113,.301,s);
+    for(let j=0;j<3;j++)flower(s*(3.707+j*.273),7.375-j*.057,.087,.169-j*.012);
+    for(const x of [1.359,2.453,3.305])column(x*s,7.064,8.506,.113);
+    framed(1.92*s,7.821,.663,1.209,.078,142);
+    oval(1.92*s,7.757,.158,.243,.311,.072,111);
+    flower(s*1.92,7.749,.221,.215);
+    for(let j=0;j<4;j++)flower(s*2.878,7.238+j*.331,.166,.151);
+    for(let j=0;j<3;j++)flower(s*.887,7.316+.416*j,.126,.193);
+    finial(s*5.218,7.074,.07,1.337,.25);
+    finial(s*6.137,7.074,.07,1.337,.25);
+    finial(s*3.927,7.664,-.11,.622,.18);
+    box(s*5.68,7.33,-.12,.79,.565,.49,123);
+    framed(s*5.68,7.34,.452,.443,.148,155);
+    box(s*5.68,7.646,.015,.753,.11,.717,156);
+    part(spires,s*5.68,7.833,0,.336,.32,.321,153);
+    oval(s*5.68,8.03,.027,.069,.091,.068,175);
+    oval(s*6.527,7.251,.078,.154,.21,.171,119,.34*s);
+    oval(s*6.672,7.456,.07,.127,.117,.119,153);
+    for(let j=0;j<4;j++)oval(s*(6.392+.058*j),7.523-.034*j,.117,.055,.16,.056,165,.566*s);
+  }
+  ledge(8.59,3.472,both([1.359,2.453,3.305]),.765);
+  pier(-2.239,2.239,8.672,9.857,131,4);
+  saint(0,8.867,.706,true);
+  for(const s of sides) {
+    shoulder(s,2.208,8.695,1.026,.86);
+    finial(s*3.143,8.737,.08,.917,.249);
+    for(const x of [1.037,2.148])column(s*x,8.716,9.814,.102);
+    framed(s*1.597,9.276,.691,.928,.089,137);
+    flower(s*1.597,9.273,.181,.272);
+    for(let i=0;i<3;i++)flower(s*.648,8.904+i*.33,.132,.134);
+    arc(s*1.59,9.289,.295,.34,.127,.052,171,0,pi*2,16);
+  }
+  ledge(9.865,2.251,both([1.037,2.148]),.634);
+  // Gable, sunburst and the dove above the last niche.
+  poly([[-2.148,9.944],[2.148,9.944],[0,10.839]],.009,.72,122);
+  for(const s of sides){
+    for(const [off,w,z,c] of [[-.125,.068,.137,80],[-.029,.098,.182,171],[.049,.053,.244,205]])
+      rod(0,10.826+off,s*2.273,9.883+off,z,w,.57,c);
+    finial(s*2.136,9.989,.011,.571,.223);
+    finial(s*1.362,10.311,-.061,.436,.182);
+    flower(s*.807,10.126,.086,.151);
+  }
+  for(let i=0;i<17;i++){
+    const a=i*pi/16;
+    rod(.2*cos(a),10.153+.132*sin(a),.612*cos(a),10.153+.377*sin(a),.106,.04,.077,i%2?134:202);
+  }
+  for(const s of sides)for(let i=0;i<4;i++)
+    oval(s*(.122+.049*i),10.222+.043*i,.153,.073,.176,.074,202-13*i,s*.946);
+  oval(0,10.219,.236,.102,.164,.085,191);
+  oval(0,10.378,.239,.063,.064,.068,207);
+  box(0,10.862,-.092,.379,.116,.416,152);
+  box(0,10.969,-.092,.245,.102,.337,119);
+  box(0,11.195,-.078,.061,.647,.061,176);
+  box(0,11.302,-.078,.475,.061,.061,176);
+
+  // All surfaces share a subtle world-space grain. Instancing keeps each family
+  // of repeated details to one draw, irrespective of the number of stones.
+  const finish=vertexColors=>{
+    const m=new T.MeshLambertMaterial({vertexColors});
+    m.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 ruinP;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        #ifdef USE_INSTANCING
+          ruinP = (instanceMatrix * vec4(position, 1.)).xyz;
+        #else
+          ruinP = position;
+        #endif
+      `);
+      shader.fragmentShader='varying vec3 ruinP;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 grain=fract(floor(ruinP*46.3)*vec3(.1031,.1099,.1379));
+        grain+=dot(grain,grain.yzx+33.33);
+        float fleck=fract((grain.x+grain.y)*grain.z);
+        float streak=sin(ruinP.x*18.7+2.*sin(ruinP.x*5.+ruinP.y))*sin(ruinP.y*3.+ruinP.z);
+        diffuseColor.rgb*=.934+.147*streak+.217*(fleck-.5);
+      `);
+    };
+    return m;
+  };
+  const stone=finish(false);
+  for(const [list,geo,name] of [
+    [blocks,new T.BoxGeometry(),'Masonry'],
+    [shafts,new T.CylinderGeometry(.944,1,1,12),'Columns'],
+    [beads,new T.SphereGeometry(1,8,5),'Sculpture'],
+    [spires,new T.CylinderGeometry(.234,1,1,4,1,false,pi*.25),'Finials']
+  ]){
+    const mesh=new T.InstancedMesh(geo,stone,list.length);
+    list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
+    mesh.name='São Paulo / '+name;
+    mesh.computeBoundingSphere();g.add(mesh);
+  }
+  const arch=new T.BufferGeometry();
+  arch.setAttribute('position',new T.Float32BufferAttribute(slabs,3));
+  arch.setAttribute('color',new T.Float32BufferAttribute(tones,3));
+  arch.computeVertexNormals();arch.computeBoundingSphere();
+  const carved=new T.Mesh(arch,finish(true));carved.name='São Paulo / Portals';g.add(carved);
+}
+
 function gallery3D(canvas,getAsset,lowMotion){
   const T=THREE, r=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'});
   const cam=new T.PerspectiveCamera(45,1,.18,170), quadCam=new T.OrthographicCamera(-1,1,1,-1,0,2);
@@ -766,6 +1126,13 @@ function gallery3D(canvas,getAsset,lowMotion){
           f=1.-smoothstep(cut-.115,cut+.115,q.y-jitter);
           q.y-=.055*wave*(1.-f);
           s.y+=.075*wave*f;
+        }else if(phase>2.5){
+          // A sweep of light across stone from the last film to the press spread.
+          float edge=k*1.52-.25+.17*(q.y-.5);
+          float curl=exp(-19.*abs(edge-q.x))*wave;
+          f=1.-smoothstep(edge-.08,edge+.08,q.x);
+          q.x+=curl*.036;
+          s.x-=curl*.06;
         }else{
           vec2 mid=vec2(.63,.48);
           if(ratio<1.1)mid=vec2(.5,.70);
@@ -789,7 +1156,8 @@ function gallery3D(canvas,getAsset,lowMotion){
   composite.frustumCulled=false;
   const journey=[null,[[7.2,3.4,22.4],[4.7,4.7,19.1],[2.9,5,17],[.1,4.2,15.1],[-5.6,3,12.4]],
       [[-8.4,2.1,19.7],[-5.4,3,18.2],[-2.15,4.6,17.9],[.15,5.2,16.5],[4,4.6,12.6]],
-      [[.6,8.8,13],[2.7,6.8,14.9],[4.7,5.3,17.3],[5.7,4.2,18.9],[6.8,3,20]]]
+      [[.6,8.8,13],[2.7,6.8,14.9],[4.7,5.3,17.3],[5.7,4.2,18.9],[6.8,3,20]],
+      [[-9.7,1.2,14.8],[-6.5,2.2,16.6],[-3.2,3.4,18.4],[1,5,19.2],[4.1,5.8,21.4]]]
     .map(path=>path&&new T.CatmullRomCurve3(path.map(p=>vec(...p))));
   function make(n){
     const scene=new T.Scene(),g=new T.Group();scene.add(g);
@@ -799,8 +1167,13 @@ function gallery3D(canvas,getAsset,lowMotion){
     const rim=new T.DirectionalLight(0xffffff,2.4);rim.position.set(8,5,-5);scene.add(rim);
     const spill=new T.PointLight(0xfffefa,n===2?23:13,8,2);
     spill.position.set(0,3.82,2.12);scene.add(spill);
-    const building=[null,buildLodge,buildPanan,buildArena][n](T,g,{});
-    const env={shot:u(picture(['','yufu.png','p3.webp','court.jpg'][n])),loc:u(n),offset:u(new T.Vector2()),t:u(0),ar:u(1),phone:u(0)};
+    if(n===4){
+      key.position.set(-8,10,5);key.intensity=2.28;sky.intensity=1.24;
+      spill.intensity=4.5;rim.position.set(6,11,-7);
+      scene.fog=new T.FogExp2(0x393939,.007);
+    }
+    const building=[null,buildLodge,buildPanan,buildArena,buildMacau][n](T,g,{});
+    const env={shot:u(n===4?null:picture(['','yufu.png','p3.webp','court.jpg'][n])),loc:u(n),offset:u(new T.Vector2()),t:u(0),ar:u(1),phone:u(0)};
     const bg=new T.Mesh(new T.PlaneGeometry(2,2),shade(vertex,`
       varying vec2 coord;
       uniform sampler2D shot;
@@ -809,6 +1182,16 @@ function gallery3D(canvas,getAsset,lowMotion){
       ${random}
       void main(){
         float y=1.-coord.y;
+        if(loc>3.5){
+          vec2 uv=vec2((coord.x-mix(.70,.50,phone))*ar,(y-mix(.47,.30,phone)))*mix(1.,1.86,phone);
+          vec2 p=(uv+offset*1.2)*vec2(2.2,4.)+vec2(t*.012,1.3);
+          float cloud=.54*noise(p)+.27*noise(p*2.31)+.13*noise(p*5.6)+.06*noise(p*11.5);
+          float dusk=.065+.26*exp(-3.8*length(uv-vec2(.07,.07)))+.20*cloud;
+          dusk+=.13*smoothstep(-.06,.3,uv.y)-.055*smoothstep(.24,.5,abs(uv.x));
+          dusk=mix(dusk,.095,smoothstep(.28,.53,uv.y));
+          gl_FragColor=vec4(vec3(dusk*dusk),1.);
+          return;
+        }
         vec2 q=vec2(.5+(coord.x-.5)*min(.935,ar*.85),y);
         q.x+=.023*sin(t*.077)+offset.x;
         if(loc<1.5){
@@ -853,6 +1236,12 @@ function gallery3D(canvas,getAsset,lowMotion){
           float line=smoothstep(.48,.499,max(m.x,m.y));
           l=.13+c*.06+a*.044+b*.06-.074*line+.056*hash(floor(uv));
           l+=.14*exp(-.53*abs(abs(p.x+.045*p.y)-5.8))*(a*.76+.4);
+        }else if(loc>3.5){
+          vec2 uv=vec2(p.x*3.5,p.y*3.2);
+          uv.x+=.5*floor(mod(uv.y,2.));
+          float seam=smoothstep(.382,.5,max(abs(fract(uv.x)-.5),abs(fract(uv.y)-.5)));
+          float wave=cos(p.x*1.35+p.y*1.7+.9*sin(p.x*1.92));
+          l=(.21+.105*smoothstep(.15,.26,wave)+.1*hash(floor(uv))+.08*b-.045*seam)*(.62+.38*c);
         }else{
           vec2 v=p-vec2(5.25,2.7);
           float stripe=stroke(length(v)-6.75)+stroke(p.y-1.32);
@@ -866,9 +1255,10 @@ function gallery3D(canvas,getAsset,lowMotion){
         gl_FragColor=vec4(vec3(l*l),1.);
       }`,{loc:u(n)}));
     ground.position.set(0,-.04,42);ground.rotation.x=-Math.PI/2;scene.add(ground);
-    const photos=n===2?['p1.webp','p13.webp','p3.webp','p21.webp','p19.webp','p5.webp']:[n===1?'reel.jpg':'basket.jpg'];
-    const poster=picture(photos[0]);
+    const photos=n===4?[]:n===2?['p1.webp','p13.webp','p3.webp','p21.webp','p19.webp','p5.webp']:[n===1?'reel.jpg':'basket.jpg'];
+    const poster=photos.length?picture(photos[0]):null;
     const screenU={first:u(poster),second:u(poster),fade:u(0),boost:u(0)};
+    if(photos.length){
     const face=new T.Mesh(new T.PlaneGeometry(8,4.5),shade(local,`
       varying vec2 coord;
       uniform sampler2D first,second;
@@ -884,6 +1274,7 @@ function gallery3D(canvas,getAsset,lowMotion){
         gl_FragColor=vec4(vec3(l*l),1.);
       }`,screenU));
     face.position.set(0,4,.081);scene.add(face);
+    }
     const motes=[],count=n===2?350:196;let seed=n*157;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     for(let i=0;i<count;i++)motes.push(rand()*31-19,rand()*15,rand()*15-4);
@@ -914,7 +1305,8 @@ function gallery3D(canvas,getAsset,lowMotion){
   const corners=[vec(-4,6.25,.08),vec(4,6.25,.08),vec(4,1.75,.08),vec(-4,1.75,.08)];
   function compose(n,delta,t,target,getBox){
     const {scene,env,building,dustU,screenU,photos}=scenes[n]||make(n);
-    const ww=small?Math.max(n===1?16.9:13.4,A*(n===1?24.5:21.5)):Math.max(27.4,A*17.65);
+    const ww=n===4?(small?Math.max(15.4,A*28.6):Math.max(23.9,A*15.5)):
+      small?Math.max(n===1?16.9:13.4,A*(n===1?24.5:21.5)):Math.max(27.4,A*17.65);
     cam.aspect=A;cam.fov=T.MathUtils.radToDeg(2*Math.atan(ww/(34*A)));
     journey[n].getPoint(Math.min(1,Math.max(0,.5+delta*.47)),cam.position);
     const dir=n===2?-1:1;
@@ -922,8 +1314,8 @@ function gallery3D(canvas,getAsset,lowMotion){
     cam.position.y+=Math.sin(t*.328+n)*.18-driftY*.55;
     cam.position.z+=Math.sin(t*.22)*.36;
     if(small){cam.position.x*=.59;cam.position.y-=.47}
-    cam.lookAt(0,4,.08);
-    const cx=small?.5:(n===3?.702:.684),cy=small?(A>=.667?.292:(n===1?.301:.274)):.493;
+    cam.lookAt(0,n===4?5.52:4,.08);
+    const cx=small?.5:(n===4?.696:n===3?.702:.684),cy=n===4?(small?.293:.484):small?(A>=.667?.292:(n===1?.301:.274)):.493;
     cam.setViewOffset(W,H,(.5-cx)*W,(.5-cy)*H,W,H);
     cam.updateMatrixWorld();
     env.t.value=t;env.offset.value.set(.0032*cam.position.x,.007*(cam.position.y-4));env.ar.value=A;env.phone.value=small?1:0;
@@ -932,7 +1324,7 @@ function gallery3D(canvas,getAsset,lowMotion){
     if(films[n]){
       const {el,texture}=films[n];
       screenU.first.value=el.readyState>=2&&!lowMotion?texture:picture(photos[0]);
-    }else{
+    }else if(photos.length){
       const slot=t/4.5,idx=Math.floor(slot)%photos.length;
       const current=picture(photos[idx]),upcoming=picture(photos[(idx+1)%photos.length]);
       if(current.image)screenU.first.value=current;
@@ -955,7 +1347,7 @@ function gallery3D(canvas,getAsset,lowMotion){
     });
   }
   function draw(pos,t,mouse,over){
-    const a=Math.max(1,Math.floor(pos)),b=Math.min(3,a+1),k=Math.max(0,pos-a);
+    const a=Math.max(1,Math.floor(pos)),b=Math.min(journey.length-1,a+1),k=Math.max(0,pos-a);
     const now=a+(k>=.5?1:0);
     driftX+=(mouse.x-driftX)*.06;driftY+=(mouse.y-driftY)*.06;
     mouseV=Math.max(mouseV*.89,Math.min(1,Math.hypot(mouse.x-driftX,mouse.y-driftY)));
@@ -1029,12 +1421,32 @@ function createPlayer(getAsset, captions, onToggle) {
     return left - 1;
   }
   let media = null, soundtrack = false, before = null, picture = 0, showSubs = true, tick = 0, waitTimer = 0;
+  const direct=document.createElement('a');
+  direct.className='pf-direct';
+  direct.target='_blank';
+  direct.rel='noopener';
+  direct.hidden=true;
+  direct.onclick=event=>{event.stopPropagation();media?.pause()};
+  stage.append(direct);
+  let linkTimer=0;
+  function showLink() {
+    if (!media || !/^https?:/.test(media.src)) return;
+    direct.href=media.src;
+    direct.textContent=soundtrack?'直接打开原声 ↗':'直接打开原片 ↗';
+    direct.hidden=false;
+  }
   function clearWait() {
     clearTimeout(waitTimer);
-    if (!media?.error) $('msg').textContent = '';
+    clearTimeout(linkTimer);
+    if (!media?.error) {
+      $('msg').textContent = '';
+      direct.hidden=true;
+    }
   }
   function buffering() {
     clearTimeout(waitTimer);
+    clearTimeout(linkTimer);
+    linkTimer=setTimeout(()=>{if(media && !media.paused && media.readyState < 3) showLink()},7200);
     waitTimer = setTimeout(() => {
       if (media && !media.paused && !media.error && media.readyState < 3) {
         $('msg').textContent = media.currentTime ? '正在缓冲…' : '正在加载…';
@@ -1116,7 +1528,11 @@ function createPlayer(getAsset, captions, onToggle) {
       current.load();
     }
     if (current.readyState < 3) buffering();
-    current.play().catch(() => { if (current === media) state(); });
+    current.play().catch(e => {
+      if (current !== media) return;
+      state();
+      if (e.name !== 'AbortError') showLink();
+    });
   }
   function toggle() {
     if (!media) return;
@@ -1155,7 +1571,7 @@ function createPlayer(getAsset, captions, onToggle) {
       ['loadedmetadata timeupdate seeking seeked durationchange', sync],
       ['play playing pause ended', state], ['volumechange', volume],
       ['waiting', buffering], ['playing canplay', clearWait],
-      ['error', () => { $('msg').textContent = '加载失败，点击画面重试'; state(); }]
+      ['error', () => { $('msg').textContent = '加载失败，点击画面重试'; state(); showLink(); }]
     ]) {
       for (const evt of events.split(' ')) el.addEventListener(evt, () => { if (media === el) fn(); });
     }
@@ -1210,20 +1626,147 @@ function createPlayer(getAsset, captions, onToggle) {
   return {open, close, get active() { return !!media; }};
 }
 
+function createReader(asset, stories, onChange) {
+  const dialog = document.querySelector('#reader');
+  const $ = selector => dialog.querySelector(selector);
+  const paper = $('.scan-page'), image = $('img'), pane = $('.scan-scroll');
+  const text = $('.reading'), view = $('.switch-view'), zoom = $('.magnify');
+  const other = $('.other-story'), titles = ['武汉又合书舍','中庸之道与「躺平」现象'];
+  let active = 0, enlarged = false, focusBefore, timer;
+  const columns = [
+    { x: 833, y: 131, w: 385, h: 1300, width: 1280, height: 1772 },
+    { x: 985, y: 142, w: 227, h: 1568, width: 1280, height: 1779 }
+  ];
+  function fit(reset = true) {
+    if (!dialog.open || !pane.clientWidth) return;
+    const c = columns[active], box = pane.clientWidth, height = pane.clientHeight;
+    const width = enlarged ? box * c.width / (c.w + 24) :
+      Math.min(box, height * c.width / c.height);
+    const ratio = width / c.width;
+    paper.style.width = width + 'px';
+    paper.style.height = c.height * ratio + 'px';
+    paper.style.marginTop = Math.max(0,(height - c.height * ratio) / 2) + 'px';
+    pane.scrollLeft = enlarged ? (c.x - 12) * ratio : 0;
+    if (reset) pane.scrollTop = enlarged ? (c.y - 12) * ratio : 0;
+  }
+  function zoomScan(enable) {
+    enlarged = enable;
+    pane.classList.toggle('enlarged',enable);
+    zoom.setAttribute('aria-pressed', String(enable));
+    zoom.textContent = enable ? '还原整版' : '放大原文';
+    fit();
+  }
+  function scanMode(enable) {
+    dialog.classList.toggle('view-scan',enable);
+    view.textContent = enable ? '阅读正文' : '查看原报';
+    fit();
+  }
+  function show(n) {
+    active = n;
+    const story = stories[n], c = columns[n];
+    image.alt = '《澳門文化旅遊報》' + story.date + ' ' + story.section;
+    image.src = asset('press-' + story.date.replaceAll('-','') + '.jpg');
+    const cut = $('.cutline').style;
+    cut.left = c.x/c.width*100 + '%'; cut.top = c.y/c.height*100 + '%';
+    cut.width = c.w/c.width*100 + '%'; cut.height = c.h/c.height*100 + '%';
+    $('.page-key').textContent = story.section.split(' ')[0] + '  /  原报版面';
+    $('.edition').textContent = story.section;
+    $('time').dateTime = story.date;
+    $('time').textContent = story.date.replaceAll('-','.');
+    const [title,subtitle] = story.title.split('：');
+    const line2 = document.createElement('span');
+    line2.textContent = subtitle;
+    $('#story-title').replaceChildren(title,line2);
+    $('.by').textContent = '文  ／  ' + story.author;
+    $('.copy').replaceChildren(...story.paragraphs.map(paragraph => {
+      const el = document.createElement(paragraph.includes('後記') && paragraph.length < 10 ? 'h3' : 'p');
+      el.textContent = paragraph;
+      return el;
+    }));
+    other.querySelector('span').textContent = n ? '上一篇' : '下一篇';
+    other.classList.toggle('reverse',!!n);
+    other.title = titles[1-n];
+    text.scrollTop = 0;
+    scanMode(false); zoomScan(false);
+  }
+  document.querySelectorAll('[data-story]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      focusBefore=btn;
+      dialog.showModal();
+      show(Number(btn.dataset.story));
+      onChange();
+    });
+  });
+  $('.close-press').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>{
+    onChange();
+    if(focusBefore?.isConnected) focusBefore.focus({preventScroll:true});
+  });
+  other.onclick=()=>show(1-active);
+  zoom.onclick=()=>zoomScan(!enlarged);
+  paper.onclick=()=>zoomScan(!enlarged);
+  pane.onkeydown=event=>{
+    if(event.key==='Enter'||event.key===' '){
+      event.preventDefault();zoomScan(!enlarged);
+    }
+  };
+  dialog.addEventListener('keydown',e=>e.stopPropagation());
+  view.onclick=()=>scanMode(!dialog.classList.contains('view-scan'));
+  new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(()=>fit(false),35)}).observe(pane);
+  return dialog;
+}
+
 (()=>{
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s)),clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
-const available=new Set(["basket.jpg", "country.m4a", "court.jpg", "cover-web.mp4", "cover.mp4", "cover.webp", "fallback1.jpg", "fallback1m.jpg", "fallback2.jpg", "fallback2m.jpg", "fallback3.jpg", "fallback3m.jpg", "game.mp4", "p1.webp", "p13.webp", "p19.webp", "p21.webp", "p23.webp", "p3.webp", "p31.webp", "p32.webp", "p4.webp", "p5.webp", "reel.jpg", "reel.mp4", "tease1.mp4", "tease3.mp4", "yufu.png"]);
+const available=new Set(["basket.jpg", "country.m4a", "court.jpg", "cover-web.mp4", "cover.mp4", "cover.webp", "fallback1.jpg", "fallback1m.jpg", "fallback2.jpg", "fallback2m.jpg", "fallback3.jpg", "fallback3m.jpg", "fallback4.jpg", "fallback4m.jpg", "game.mp4", "p1.webp", "p13.webp", "p19.webp", "p21.webp", "p23.webp", "p3.webp", "p31.webp", "p32.webp", "p4.webp", "p5.webp", "press-20250420.jpg", "press-20251220.jpg", "reel.jpg", "reel.mp4", "tease1.mp4", "tease3.mp4", "yufu.png"]);
 function media(name){return available.has(name)?'media/'+name:null}
 const wave=$('#wave'),intro=$('#start'),world=$('#immersive'),screen=$('#screen'),menu=$('#index'),cv=$('#scene'),flat=$('#flat'),dot=$('.bead'),
 txt=$$('#chapters article'),buttons=$$('#path nav button'),header=$('#top'),footer=$('#path'),next=$('#next');
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
 wave.muted=true;wave.play().catch(()=>{});
-const notes=['','点击播放全片　00:12','播放原声版　16:37','点击播放全片　06:55'];
-const locked=()=>player.active||menu.open;
+const notes=['','点击播放全片　00:12','播放原声版　16:37','点击播放全片　06:55',''];
+const count=txt.length;
+const locked=()=>player.active||reader.open||menu.open;
 const pointer={x:0,y:0};let hover=false,last=-1,cur=0,w=innerWidth,h=innerHeight,gallery,boot=false,
 goal=0,wheelEnd=0,touchStart,manualUntil=0,swipe=0,prev=0,stamp=0,freeze=false;
 const player=createPlayer(media,[[2.966,3.966,"恩恩"],[21.566,24.766,"阿弥陀佛"],[25.266,26.166,"来多"],[38.666,40.766,"i'm syed hammad from Pakistan"],[41.5,43.2,"and i study in remote sensing at"],[43.2,45,"least March wuhan university"],[48.2,50.5,"i've been in China for one and a half year now"],[50.5,53.533,"and this is the first time my friends have invited me"],[53.7,56.666,"to celebrate Chongyang festival in the countryside"],[57.5,58,"oh"],[58,58.8,"this is the"],[59.2,61.066,"i've heard there are many folk"],[61.066,63.666,"traditions here that i've never seen before"],[69.866,75.6,"哈喽拜拜朋友"],[82.2,82.933,"你好"],[82.933,83.733,"哇"],[85.066,90.466,"哈哈 so the old people are going to the same place"],[90.466,91.166,"去寺庙"],[91.166,91.8,"哦去寺庙"],[91.8,92.733,"去 all the"],[93.3,94.3,"呃 Dragon king"],[96.4,97.733,"he can make rain"],[98.066,98.466,"oh"],[98.466,99.933,"for the farmer"],[100,100.566,"farmers"],[100.566,101.733,"yeah so people like"],[101.733,102.8,"pray to him"],[102.8,104.7,"uh"],[105.766,107.9,"there is so many fruit can we eat"],[112.766,114.533,"the fruit is for them"],[114.966,118.3,"yeah but we are a people of them so yes"],[119.166,120.666,"you know what in Pakistan"],[120.733,122.266,"whenever we we give something"],[122.766,124.266,"we give it to the people because"],[124.5,126,"哎你好你好你好"],[126.866,128.333,"巴基斯坦巴铁"],[128.8,130.066,"啊谢谢谢谢"],[133.266,135.266,"华佑身体健康保平安"],[136.333,138.266,"he wish you healthy"],[138.5,139.333,"oh thank you"],[139.333,140.733,"谢谢谢谢谢谢"],[141.166,142.966,"do you wish anything for him"],[142.966,146.5,"i wish that they all be happy and they grow"],[147.966,148.966,"谢谢谢谢啊"],[149.366,150.5,"谢谢谢谢谢谢"],[150.5,151.566,"很难得到啊"],[151.7,152.133,"是的"],[152.133,153.466,"这里很难得的啊"],[153.533,154.4,"哎对"],[154.4,156.933,"他们现在那边打仗也打的很厉害啊"],[157.533,158.466,"也在打仗啊"],[158.466,159.266,"they are asking"],[159.5,161.666,"is there fighting in your country"],[162.4,164.466,"啊 they think you are fighting"],[164.8,166.133,"firstly in the country"],[166.133,168.766,"no no no no no no no no no no"],[176.566,178.6,"but i don't know why they think"],[178.6,179.8,"there is a war in our country"],[180.4,181.2,"呃"],[187.4,190.366,"到那边的就大明村有庙祠庙的嘛"],[190.7,194,"把这个这个四龙四海龙王"],[194,196.066,"小镇龙王给转到那个庙里去了"],[196.066,197.333,"过个夜晚"],[197.966,199.6,"明天再给请到山上去"],[200.266,202.3,"然后呢今天晚上就在那个庙旁边啊"],[202.3,203.1,"8点钟"],[203.6,204.4,"荷花节"],[208.933,210.1,"重大的盗销"],[210.9,211.966,"3座卷头"],[212.066,213,"免费接送"],[213.666,215.266,"乌东的小屯龙啊"],[215.266,216.266,"西黑龙啊到"],[216.5,217.9,"直接到吉米双桥"],[219.4,220.2,"let's check"],[253.6,254.933,"啊"],[262.066,264.2,"uh i want to ask"],[264.7,265.966,"can i hold the flag"],[267.1,268.733,"他他想问一下"],[268.9,270.8,"他能不能举这个旗子"],[271.933,272.766,"what did you ask"],[273.133,273.933,"哦"],[273.933,274.733,"哈哦"],[274.866,276.9,"他想给你 the flag"],[276.9,277.533,"哦对"],[277.533,278.333,"i i i"],[279.3,279.866,"哦 no"],[279.866,280.933,"no no"],[281,282.733,"对 i don't i don't think they will give it"],[282.733,283.966,"because it's not their tradition"],[286.533,287.066,"对 it's OK"],[287.066,288.166,"it's OK don't don't worry"],[290.5,291.266,"i can hold it"],[291.266,293.566,"but if he doesn't want to give it's OK"],[294.066,297.133,"because you know uh some things are their tradition"],[297.4,298.966,"and i'm outsider"],[299.333,301.766,"so maybe that they don't want"],[316.266,317.066,"啊"],[318.6,319.5,"啊谢谢"],[326.933,329.266,"i think this will be the first time a"],[329.266,330.766,"foreigner is holding the flag"],[351.133,351.933,"啊"],[362,362.8,"请进"],[363.366,364.733,"哈哈哈"],[368.466,372.9,"i think China should have more milk tea like Pakistan"],[372.9,375.9,"so it it it because tea is a culture"],[376.3,379.1,"呃 which is common between both countries"],[379.466,383.766,"so maybe it can bring the two countries together"],[386.4,387.2,"嗯"],[390.533,391.333,"有人"],[391.533,392.866,"啊巴基斯坦"],[393.066,395.5,"对你们可以去地图上查一下"],[395.5,398.133,"巴基斯坦在地球上的哪个位置"],[399.666,400.733,"巴基斯坦对吧"],[401.066,404.2,"然后我们非常友好的来看一下"],[404.3,406.666,"虽然他跟我们长得是不一样对吧"],[406.733,408.366,"你看我他的肤色跟什么"],[408.366,409.733,"是不是跟我们长得不一样"],[410.333,412.133,"但他也是我们地球"],[412.133,413.533,"里面共同的一个人"],[414.3,416.466,"就是这个朋友给我们做奶茶喝啊"],[416.466,417.966,"那我们先出去了拜拜"],[417.966,418.4,"拜拜"],[418.4,420.5,"拜拜我们等着喝奶茶啊"],[420.933,421.766,"走快走"],[430.5,431.3,"这么多"],[440.133,441.666,"OK this is very boring"],[444.566,445.366,"i hope so"],[448.5,451.133,"哈哈哈"],[451.133,452.6,"我给你端端下面的"],[456.5,457.333,"谢谢"],[458.733,459.933,"哎拿座拿席子"],[460.366,461.166,"呃"],[468.7,469.5,"其实就是"],[469.5,470.3,"好吃吗"],[470.466,473.333,"他们来了解我们的这个古风文化"],[473.333,474.6,"还有我们的那个"],[474.766,476.2,"呃小镇文化"],[476.333,478.066,"那我觉得有外国人来"],[478.466,480.3,"我们大家一起"],[480.7,481.8,"和和谐谐的啊"],[481.8,482.7,"哈哈"],[482.7,484.466,"谢谢谢谢谢谢谢谢"],[484.466,485.266,"哈哈"],[486.5,487.3,"这是"],[492.5,494.2,"this is like my village"],[495.533,497.166,"so in Pakistan for example"],[497.366,498.466,"flood is a big problem"],[498.7,500.566,"every summer we have floods"],[501.1,503.066,"because of the rain and climate change"],[503.166,505.133,"and a lot of people die from it"],[505.6,506.666,"so you know"],[506.666,508.566,"i study what i study from here"],[508.566,510.966,"and i take these things back to my country"],[511.466,513.733,"and then i use this exact technique"],[513.933,517.6,"with China is using to better the country and to better"],[517.6,520.966,"the city and work for the betterment of the people"],[526.3,528.1,"胡老爷原先"],[528.1,528.9,"呃对胡公"],[528.966,532.533,"他原先是北宋时期的一个清官"],[532.8,534.333,"他的名字叫胡则"],[535.566,537.4,"他为官一任"],[537.866,538.9,"造福百姓"],[539.066,540.766,"啊那在他过世以后"],[540.866,544.133,"啊被老百姓就供奉为神"],[544.766,547.466,"然后就是希望他一直呃"],[547.466,550.066,"保佑庇护呃这帮老百姓"],[557.533,558.733,"胡公大帝你把我们这"],[558.733,561,"圣阳的这个烈火发扬了"],[561.4,562.366,"发扬出去了"],[562.6,563.8,"呃每年中秋"],[564.7,566.266,"跟重阳都是要练的"],[566.866,568.366,"这个中秋这个练练火呢"],[568.366,569.466,"就是为了纪念他"],[579.266,580.066,"哎你好"],[580.366,581.9,"是不是你要玩一下"],[582.1,582.9,"能"],[588.866,590.8,"好平呐"],[593.9,595,"啊"],[595.666,596.866,"现在我我已经退出了"],[596.866,598.333,"我在在旁边的"],[598.6,600.2,"我就安排一下就好了"],[600.2,600.566,"哦"],[600.566,602.133,"that's that's very good"],[602.266,606.466,"and he keeps everything in place it's very"],[607,607.8,"他叫"],[607.933,610,"辛苦是肯定辛苦的啊"],[610.366,613.2,"呃我们为了这个把这个东西的"],[613.4,614.766,"一点点传承下去"],[630.933,632.2,"我哋爸爸买嘅"],[646.5,648.766,"有朋自远方来"],[648.766,649.933,"不亦乐乎"],[650.2,652.933,"欢迎所有今天来到"],[652.933,654.966,"现场看焰火的朋友们"],[654.966,657.9,"特别是我们有一位呃远道"],[657.9,661,"而来的巴基斯坦的外国的友人"],[661.1,664.5,"相信神秘的焰火会让他终身难忘"],[668.933,671.2,"先有请我们的二奶奶啊"],[671.266,673.533,"给你们来一场呃舞蹈"],[684.3,684.566,"他们跳的"],[684.566,685.466,"比我好太多了"],[685.6,686.933,"我要哭了"],[692.9,694.366,"哦"],[694.733,696,"你知道在巴基斯坦"],[696,696.466,"那灯光"],[696.466,696.766,"灭了"],[696.766,697.666,"我们都说哦"],[699.966,700.6,"哦"],[700.6,701.733,"啊"],[701.766,702.866,"开心起来"],[703.4,705.6,"哦哦哦"],[708.066,711.9,"太不给力了"],[714,714.8,"啊"],[715.266,716,"重新来"],[716,717.466,"哦哦哦"],[717.933,723.066,"in China we we all happy when there's no battery no light"],[723.333,724.133,"light"],[724.733,730.4,"because it made our made our boring life have some change"],[730.566,732.4,"change OK OK"],[733.5,735.133,"in Pakistan it is the opposite"],[735.5,736.533,"when we have light"],[736.7,737.466,"we are happy"],[737.466,739.6,"because in Pakistan there is"],[740,742.733,"uh very much like no light no water"],[742.866,743.9,"感觉很热呀"],[743.933,745.766,"so it's bad if we have light"],[745.766,746.566,"we are happy"],[752.933,755.3,"i think it's more beautiful without the lights"],[756.5,758.266,"you see the true color of the fire"],[774.866,775.933,"莲回来了"],[778.333,781.8,"国家级非物质文化遗产磐安炼火"],[782.2,785.666,"它以赤脚踏过通红炭火的独特形式"],[786.066,787.7,"承载着驱灾逐疫"],[788.1,790.1,"祈福纳祥的美好愿景"],[790.333,792.366,"也体现了我们磐安人民"],[792.366,795.766,"不屈不挠勇敢无畏的精神品格"],[828.4,829.566,"养家的刀枪"],[829.733,830.5,"好"],[830.5,831.366,"全体就位"],[837.166,840.666,"小伙他端着一碗圣水"],[842.566,848.166,"是由我们的阿婆请来的圣水"],[856.166,859.366,"那么神圣的圣火即将开始"],[859.4,861.266,"我们向会徽"],[861.666,863.866,"关掉所有的灯光"],[863.966,866.133,"请所有的朋友们"],[867.366,874.333,"啊在最原始的黑暗中去观看一场最"],[874.333,879.3,"神圣的最神秘的最狂野的焰火"],[880.2,882.566,"用你们的掌声呐喊声"],[882.733,885.4,"给勇士们加油鼓励吧"],[886.266,887.066,"哦"],[887.966,890,"掌声呐喊声在哪里"],[890.566,891.366,"加油"],[892.266,893.066,"加油"],[894.166,895.7,"勇士们加油"],[898.366,899.866,"大家一起喊加油"],[899.866,900.666,"加油"],[905.333,906.6,"跟我一起喊"],[906.933,908.666,"勇士们威武"],[917.733,919.1,"看勇士们"],[919.133,921.1,"正为大家开"],[921.4,923.266,"开出一条活路"],[931.6,932.933,"走过火路"],[933.4,935.7,"未来的日子红红火火"],[937.133,938.3,"阖家欢乐"],[938.866,940.066,"呃呃"],[940.3,941.4,"i can't explain"],[943.2,944.533,"it's it's different"],[945.3,945.933,"呃 like"],[945.933,946.766,"i am excited"],[948.766,950.566,"手工火炉祝大家"],[950.966,952.466,"未来的日子里"],[952.533,953.9,"一路平坦"],[954.666,956,"无病无灾"],[965,965.733,"uh uh"],[965.733,966.166,"uh sifu"],[966.166,967.9,"uh uh when you go when you"],[968.2,972.2,"uh how do you walk uh uh knowing that it can burn you"],[972.2,973.666,"but how do you find the courage"],[974.8,976.166,"不痛的没痛的"],[976.733,977.966,"no feel no pain"],[978.3,979.1,"oh"],[980.7,981.766,"it's it's a great honor"],[981.766,984.2,"要有勇往直前的精神就不痛"],[985.066,988.3,"哎压倒一切的精神"],[988.5,990.2,"相信相信的力量"],[990.8,991.666,"相信的力量"],[991.7,992.5,"belief is belief"],[992.7,994.666,"belief oh oh oh yes yes"],[994.7,995.8,"belief is important"]],pause);
+const reader=createReader(media,[
+  {
+    "title": "武漢又合書舍：在時光滴答聲中遇見自己",
+    "date": "2025-04-20",
+    "section": "A3 小城百態",
+    "author": "振東",
+    "paragraphs": [
+      "珞珈山下的午後，陽光懶洋洋地爬過武大老居民區的紅磚牆。拐過珞南路轉角，一排市井小店中，忽見一片蔥蘢綠意探出檐角——幾隻陶盆裏，薄荷與綠蘿正與書頁間的墨香暗自較勁。門口鐵藝書架上的舊書們曬着太陽，書脊微微泛黃，像在等待某個恰好的邂逅。",
+      "推門時，銅鈴輕響，隨即被此起彼伏的「滴答」聲淹沒。十餘座老式座鐘散落各處，有的蹲在書架頂層俯視眾生，有的窩在茶几旁與茶杯作伴。「這是我先生的童年記憶。」女店主擦拭着一座德國掛鐘的玻璃罩，「時間流動的聲音，在他聽來是外婆搖椅的吱呀聲。」此刻，對面燒烤攤的煙火氣正試圖翻越書舍的窗櫺，卻在滿室書香前悻悻退去。",
+      "問及書店格局的巧思，她笑着指向牆角一株龜背竹：「你看它新抽的葉片，是不是比去年的更舒展？這裏每本書的落腳處，都是慢慢長成的。」她說話時，手指掠過書脊，如同撫過鋼琴琴鍵。那些貼着鵝黃色便箋的書籍格外醒目，上面蠅頭小楷寫着「雨天宜讀」或「失眠良藥」——這是店主與陌生人的默契暗號。",
+      "茶案上攤開的《為了你好》正翻到折角處。「中國父母總想給孩子穿上防彈衣，」她摩挲着書頁，「卻忘了痛苦也需要呼吸的出口。」窗外幾個大學生嬉笑着經過，她忽然說起女兒墨寶最近迷上碑帖：「不必成為書法家，但要能看見《蘭亭序》裏水流的方向。」這話讓人想起她寫在兒童區的便箋：「希望你知道，流淚和微笑同樣珍貴。」",
+      "暮色漸濃時，她取下「營業中」的木牌。最後一位顧客帶走本《草木詩經》，書裏夾着的便箋寫着：「立夏三候，王瓜生。」街燈亮起的剎那，整排店鋪中，唯有這方天地仍流淌着古老的滴答聲——仿佛時光在這裏悄悄打了個褶，容得下所有不急着尋找答案的靈魂。",
+      "［後記］",
+      "書舍女主人在採訪本上題字時，鋼筆突然漏墨。她卻不急不惱，就着墨跡勾了朵小花：「你看，意外也可以是禮物。」這或許就是她說的「活在當下」——在滴滴答答的時光裏，給每個瞬間留白。"
+    ]
+  },
+  {
+    "title": "中庸之道與「躺平」現象：在極端之間尋找平衡",
+    "date": "2025-12-20",
+    "section": "A4 鏡海人家",
+    "author": "振東",
+    "paragraphs": [
+      "中庸之道是孔子對於人生、道德與社會秩序的最高追求。所謂「中庸」，並非平庸、模棱兩可，而是一種合乎時宜、持守正道的智慧。它要求人在紛繁的現實中保持平衡，在矛盾的處境中堅守原則。「中庸之為德也，其至矣乎！民鮮久矣。」——中庸之德，貴在不偏不倚，要達到一個平衡，這個「度」要把握好。",
+      "最近，一個有趣的社會現象引發了熱議——許多「躺平類」博主被全網封禁。「躺平」這個詞頻頻出現在大眾視野；天一黑就起床、搞根煙、啓動「後備能源」（精神飲料），在路邊攤吃點東西，好不快活，最後一瓶「挂逼水」就去網吧上網。挂逼這個詞是他們的黑話，形容一種生存狀態，我個人覺得挺有意思的。「小A在上網」是我最近在關注的一個博主，他不收打賞，也不埋怨社會。之前是教培行業出身，後來轉做自媒體，是個挺實在的人。躺平生活既是他的日常，也是他的生存之道。",
+      "根據安利利、田曄與王晶瑩（2023）的研究，大學生「躺平」現象是一種應對社會「內卷」壓力和心理焦慮的策略，主要包括「完全躺平」「間歇性躺平」「理想化躺平」三種類型。「躺平」既是對過度競爭的逃避，也是一種自我調節方式。雖然小A已經過了大學階段，但若以此為參考，他大概屬一種折中型——既不完全逃避，也不理想化追求，只是單純地過日子。",
+      "我覺得他確實找到了一個平衡點——不被現實的壓力壓垮，也不被理想的幻象拉走。躺平，本質上是一種青年文化的協商式抵抗——用柔性、戲謔的方式對抗焦慮和不確定。孔子說：「不患無位，患所以立；不患莫己知，求為可知也。」——中庸之修，始於內在自立。小A的「躺平式生活」，其實更像是一種個人版的中庸實踐，不極端、不迎合，只是順其自然地活着。",
+      "不過，在9月6日，他的視頻被全網下架後，留下了一句話：「不要尋求答案，你找不到的，因為你還無法與此共存。重要的是，你必須活在每一件事情裏。也許有一天，不知不覺，你將漸漸活出寫滿答案的人生。」這段回應讓我想起中庸的精神：不急於求成，不逃避矛盾，而是在「行中求和」。",
+      "從新聞傳播的視角來看，類似的「低欲望生活」其實在社會中長期存在。深圳「三和大神」就是典型代表——一群以日結為目標、生活極簡的人。四塊錢一碗的面、八塊錢的網吧，一百塊能撐三天。後來因為「整治」，這些人被驅離公眾視野，但社會問題並未真正消失。部分人轉向自媒體，成為所謂「二代三和大神」，繼續以視頻記錄他們的生活狀態。雖然存在一些擺拍的人，但那份生活的真實感讓人共鳴。很多人不敢那樣過，卻也在內心裏羨慕那種「活着就行」的鬆弛感。",
+      "不過，「清朗行動」第四條提出要整治「放大社會負面情緒」的內容，明確要抵制「努力無用論」，其實就是在針對這條「安卓人生」的賽道。二代目們雖然不努力，卻能靠視頻維持生活，這種傳播方式挑戰了主流價值體系。",
+      "其實，每個社會都有這樣的群體。日本平成時期，也有大量被稱為「平成廢物」的青年，他們努力和收穫不成正比。孔子說：「君子和而不同，小人同而不和。」中庸之行，重在原則與包容。一個健康的社會，不該驅逐他們，而應學會理解這種差異。",
+      "「過猶不及」，這是孔子提醒我們的社會智慧。一個社會若過度追求效率，容易忽視公平；若過度追求安穩，又會抑制活力。中庸之道的價值，在於調和矛盾、求得共存，讓社會既能前進，又不失平衡。政府的作用，應該是為暫時困頓的人保底，而社會也該給予更多的關懷。",
+      "小A曾在視頻中說：「還好我在西安，要是在東北，不交采暖費是真的過不去。昨天晚上被凍醒了幾次，然後我就特別懷念小時候，媽媽給我蓋被子。哎，人啊，在被愛的時候總是覺得習以為常，但是當你真的離開了被愛的環境之後，這個世界其實是很苛刻的，被愛是一種很困難的奢求。」",
+      "這段話讓我特別有感。被愛與被理解，是最根本的人性需求。中庸之道不僅是一種處世哲學，也是一種人文關懷的體現。社會若能在規則與溫情之間找到平衡，就能更接近孔子理想中的「和而不流，中立而不倚」的境界。"
+    ]
+  }
+],pause);
 // Both entrances share the same link and code. Copy only on an explicit press.
 document.querySelectorAll('.pan-copy').forEach(control=>{
   const label=control.querySelector('.pan-status'), code=control.querySelector('b');
@@ -1253,7 +1796,7 @@ function pause(){
 }
 function go(n,instant=false){
   if(locked())return;
-  goal=Math.max(0,Math.min(n,3));let seconds=reduce||instant?0:Math.min(1.85,.99+.36*Math.abs(cur-goal));
+  goal=Math.max(0,Math.min(n,count));let seconds=reduce||instant?0:Math.min(1.85,.99+.36*Math.abs(cur-goal));
   manualUntil=performance.now()+seconds*1000+120;
   lenis.scrollTo(goal*h,{immediate:seconds===0,duration:seconds,easing:v=>v<.5?4*v*v*v:1-(-2*v+2)**3/2,force:true});
 }
@@ -1278,7 +1821,7 @@ addEventListener('keydown',e=>{
   const move={ArrowDown:1,ArrowRight:1,PageDown:1,ArrowUp:-1,ArrowLeft:-1,PageUp:-1};
   let target=goal+move[e.key];
   if(e.key==='Home')target=0;
-  if(e.key==='End')target=3;
+  if(e.key==='End')target=count;
   if(e.key===' '&&e.target.tagName!=='BUTTON')target=goal+(e.shiftKey?-1:1);
   if(Number.isFinite(target)){e.preventDefault();if(!e.repeat)go(target)}
 });
@@ -1287,12 +1830,12 @@ window.scrollTo(0,0);
 const lenis=new Lenis({smoothWheel:false,syncTouch:false,autoResize:false,eventsTarget:document.createElement('div')});
 gsap.registerPlugin(ScrollTrigger);
 const driver={step:0};
-const path=gsap.to(driver,{step:3,ease:'none',paused:true});
-ScrollTrigger.create({start:0,end:()=>3*h,scrub:true,animation:path,invalidateOnRefresh:false});
+const path=gsap.to(driver,{step:count,ease:'none',paused:true});
+ScrollTrigger.create({start:0,end:()=>count*h,scrub:true,animation:path,invalidateOnRefresh:false});
 lenis.on('scroll',ScrollTrigger.update);
 function resize(){
   w=innerWidth;h=innerHeight;
-  $('#runway').style.height=(h*4)+'px';lenis.resize();gallery?.resize(w,h);
+  $('#runway').style.height=(h*(count+1))+'px';lenis.resize();gallery?.resize(w,h);
   ScrollTrigger.refresh();
   lenis.scrollTo(goal*h,{immediate:true,force:true});last=-1;stamp=0
 }
@@ -1302,7 +1845,7 @@ $('#dismiss').onclick=()=>{menu.close();pause()};
 menu.addEventListener('close',pause);
 $$('[data-go]').forEach(btn=>btn.onclick=()=>{if(menu.open){menu.close();pause()}go(+btn.dataset.go)});
 $('#prev').onclick=()=>go(goal-1);
-next.onclick=()=>go(goal===3?0:goal+1);
+next.onclick=()=>go(goal===count?0:goal+1);
 screen.onpointerenter=()=>hover=true;screen.onpointerleave=()=>hover=false;
 screen.onclick=()=>{if(last>0&&Math.abs(cur-last)<.23)player.open(last)};
 window.addEventListener('pointermove',e=>{
@@ -1349,8 +1892,8 @@ function update(p,n){
   if(!gallery){flat.style.opacity=1-ease((Math.abs(p-n)-.22)/.29);flat.style.transform='scale('+(1+.1*Math.abs(p-n))+')'}
   if(last!==n){
     buttons.forEach((b,i)=>{if(i+1===n)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
-    next.classList.toggle('home',n===3);
-    next.setAttribute('aria-label',n===3?'返回封面':'下一页');
+    next.classList.toggle('home',n===count);
+    next.setAttribute('aria-label',n===count?'返回封面':'下一页');
     $('#prompt').textContent=notes[n];
     screen.setAttribute('aria-label',n?notes[n]+' '+$('#name'+n).textContent:'播放');
     if(!gallery&&n)flat.style.backgroundImage='url("'+(media('fallback'+n+(w/h<=1.1?'m':'')+'.jpg')||media(['','yufu.png','p3.webp','court.jpg'][n]))+'")';
@@ -1359,7 +1902,7 @@ function update(p,n){
     last=n
   }
   const fit=1-ease((Math.abs(p-n)-.06)/.205);
-  screen.hidden=!n||fit<.01;screen.style.opacity=fit;
+  screen.hidden=!notes[n]||fit<.01;screen.style.opacity=fit;
   screen.inert=fit<.22;
   if(!p)gallery?.stop(true);else if(!freeze)gallery?.stop(false)
 }
@@ -1374,7 +1917,7 @@ function preparePreview(n){
   clearInterval(stillPulse);
   screen.querySelector('video')?.pause();
   screen.querySelector('.film-loop')?.remove();
-  if(!n||reduce)return;
+  if(!notes[n]||reduce)return;
   const loop=document.createElement(n===2?'img':'video');loop.className='film-loop';loop.setAttribute('aria-hidden','true');
   if(n===2){
     let id=0;const stills=['p13.webp','p1.webp','p19.webp','p3.webp','p21.webp','p5.webp'];
@@ -1411,5 +1954,7 @@ function run(ts){
   if(gallery)try{box=gallery.draw(p,motion,pointer,hover)}catch(e){console.error(e);fallback()}
   if(n&&!screen.hidden)position(box||flatBox(n))
 }
+if(location.hash==='#macau')go(4,true);
+addEventListener('hashchange',()=>{if(location.hash==='#macau')go(4)});
 requestAnimationFrame(run)
 })();
