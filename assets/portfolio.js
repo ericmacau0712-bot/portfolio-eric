@@ -737,9 +737,9 @@ function gallery3D(canvas,getAsset,lowMotion){
   const films=[null, 'tease1.mp4', null,'tease3.mp4'].map(name=>{
     if(!name)return;
     const el=document.createElement('video');
-    el.loop=el.muted=el.defaultMuted=el.playsInline=true;el.preload='auto';el.src=getAsset(name);
+    el.loop=el.muted=el.defaultMuted=el.playsInline=true;el.preload='none';
     el.setAttribute('playsinline','');el.setAttribute('muted','');
-    const texture=new T.VideoTexture(el);return {el,texture};
+    const texture=new T.VideoTexture(el);return {el,texture,name};
   });
   const vertex='varying vec2 coord; void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}';
   const local='varying vec2 coord; void main(){coord=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -866,8 +866,9 @@ function gallery3D(canvas,getAsset,lowMotion){
         gl_FragColor=vec4(vec3(l*l),1.);
       }`,{loc:u(n)}));
     ground.position.set(0,-.04,42);ground.rotation.x=-Math.PI/2;scene.add(ground);
-    const photos=(n===2?['p1.webp','p13.webp','p3.webp','p21.webp','p19.webp','p5.webp']:[n===1?'reel.jpg':'basket.jpg']).map(picture);
-    const screenU={first:u(photos[0]),second:u(photos[0]),fade:u(0),boost:u(0)};
+    const photos=n===2?['p1.webp','p13.webp','p3.webp','p21.webp','p19.webp','p5.webp']:[n===1?'reel.jpg':'basket.jpg'];
+    const poster=picture(photos[0]);
+    const screenU={first:u(poster),second:u(poster),fade:u(0),boost:u(0)};
     const face=new T.Mesh(new T.PlaneGeometry(8,4.5),shade(local,`
       varying vec2 coord;
       uniform sampler2D first,second;
@@ -930,11 +931,13 @@ function gallery3D(canvas,getAsset,lowMotion){
     dustU.tim.value=t;dustU.density.value=canvas.width/W;screenU.boost.value=hover;
     if(films[n]){
       const {el,texture}=films[n];
-      screenU.first.value=el.readyState>=2&&!lowMotion?texture:photos[0];
+      screenU.first.value=el.readyState>=2&&!lowMotion?texture:picture(photos[0]);
     }else{
       const slot=t/4.5,idx=Math.floor(slot)%photos.length;
-      screenU.first.value=photos[idx];screenU.second.value=photos[(idx+1)%photos.length];
-      screenU.fade.value=T.MathUtils.smoothstep(slot%1,.76,1);
+      const current=picture(photos[idx]),upcoming=picture(photos[(idx+1)%photos.length]);
+      if(current.image)screenU.first.value=current;
+      screenU.second.value=upcoming;
+      screenU.fade.value=upcoming.image?T.MathUtils.smoothstep(slot%1,.76,1):0;
     }
     r.setRenderTarget(target);r.render(scene,cam);
     if(getBox)return corners.map(point=>{
@@ -945,7 +948,10 @@ function gallery3D(canvas,getAsset,lowMotion){
     if(key===prevKey)return;
     prevKey=key;
     films.forEach((f,i)=>{if(!f)return;
-      if(key.includes(String(i))&&!lowMotion)f.el.play().catch(()=>{});else f.el.pause()
+      if(key.includes(String(i))&&!lowMotion){
+        if(!f.el.hasAttribute('src'))f.el.src=getAsset(f.name);
+        f.el.play().catch(()=>{});
+      }else f.el.pause()
     });
   }
   function draw(pos,t,mouse,over){
@@ -964,7 +970,7 @@ function gallery3D(canvas,getAsset,lowMotion){
     r.setRenderTarget(null);r.render(composite,quadCam);
     return box
   }
-  return {resize,draw,stop(v){stopped=v;if(v)sync('')},warm(){make(1);make(2);make(3)}};
+  return {resize,draw,stop(v){stopped=v;if(v)sync('')},warm(){make(1)}};
 }
 
 // Self-contained exhibition player. Only the current work owns an active media element.
@@ -1022,7 +1028,19 @@ function createPlayer(getAsset, captions, onToggle) {
     }
     return left - 1;
   }
-  let media = null, soundtrack = false, before = null, picture = 0, showSubs = true, tick = 0;
+  let media = null, soundtrack = false, before = null, picture = 0, showSubs = true, tick = 0, waitTimer = 0;
+  function clearWait() {
+    clearTimeout(waitTimer);
+    if (!media?.error) $('msg').textContent = '';
+  }
+  function buffering() {
+    clearTimeout(waitTimer);
+    waitTimer = setTimeout(() => {
+      if (media && !media.paused && !media.error && media.readyState < 3) {
+        $('msg').textContent = media.currentTime ? '正在缓冲…' : '正在加载…';
+      }
+    }, 450);
+  }
   const cache = new Map();
   function still(k) {
     if (!cache.has(k)) {
@@ -1063,9 +1081,10 @@ function createPlayer(getAsset, captions, onToggle) {
   }
   function state() {
     if (!media) return;
-    const paused = media.paused || media.ended;
+    const paused = media.paused || media.ended || !!media.error;
+    if (paused) clearWait();
     $('resume').hidden = !paused || !!media.error;
-    icon($('toggle'), paused ? 'play' : 'pause', paused ? '播放' : '暂停');
+    icon($('toggle'), paused ? 'play' : 'pause', media.error ? '重新加载' : paused ? '播放' : '暂停');
     clearInterval(tick);
     if (soundtrack && !paused) tick = setInterval(sync, 85);
     sync();
@@ -1092,11 +1111,16 @@ function createPlayer(getAsset, captions, onToggle) {
   document.addEventListener('fullscreenchange', updateFs);
   function play() {
     const current = media;
+    if (current.error) {
+      $('msg').textContent = '';
+      current.load();
+    }
+    if (current.readyState < 3) buffering();
     current.play().catch(() => { if (current === media) state(); });
   }
   function toggle() {
     if (!media) return;
-    if (media.paused || media.ended) play();
+    if (media.paused || media.ended || media.error) play();
     else media.pause();
   }
   function mute() {
@@ -1124,12 +1148,14 @@ function createPlayer(getAsset, captions, onToggle) {
     media.className = 'pf-media';
     media.playsInline = true;
     media.preload = 'auto';
+    if (!soundtrack) media.poster = getAsset(n === 1 ? 'reel.jpg' : 'basket.jpg');
     media.setAttribute('aria-label', head.textContent);
     const el = media;
     for (const [events, fn] of [
       ['loadedmetadata timeupdate seeking seeked durationchange', sync],
       ['play playing pause ended', state], ['volumechange', volume],
-      ['error', () => { $('msg').textContent = '无法播放，请检查媒体文件。'; state(); }]
+      ['waiting', buffering], ['playing canplay', clearWait],
+      ['error', () => { $('msg').textContent = '加载失败，点击画面重试'; state(); }]
     ]) {
       for (const evt of events.split(' ')) el.addEventListener(evt, () => { if (media === el) fn(); });
     }
@@ -1147,6 +1173,7 @@ function createPlayer(getAsset, captions, onToggle) {
     if (document.fullscreenElement === shell) document.exitFullscreen().catch(()=>{});
     const old = media;
     media = null;
+    clearWait();
     old.pause();
     old.removeAttribute('src');
     old.load();
@@ -1186,7 +1213,7 @@ function createPlayer(getAsset, captions, onToggle) {
 (()=>{
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s)),clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
-const available=new Set(["basket.jpg", "country.m4a", "court.jpg", "cover.mp4", "cover.webp", "fallback1.jpg", "fallback1m.jpg", "fallback2.jpg", "fallback2m.jpg", "fallback3.jpg", "fallback3m.jpg", "game.mp4", "p1.webp", "p13.webp", "p19.webp", "p21.webp", "p23.webp", "p3.webp", "p31.webp", "p32.webp", "p4.webp", "p5.webp", "reel.jpg", "reel.mp4", "tease1.mp4", "tease3.mp4", "yufu.png"]);
+const available=new Set(["basket.jpg", "country.m4a", "court.jpg", "cover-web.mp4", "cover.mp4", "cover.webp", "fallback1.jpg", "fallback1m.jpg", "fallback2.jpg", "fallback2m.jpg", "fallback3.jpg", "fallback3m.jpg", "game.mp4", "p1.webp", "p13.webp", "p19.webp", "p21.webp", "p23.webp", "p3.webp", "p31.webp", "p32.webp", "p4.webp", "p5.webp", "reel.jpg", "reel.mp4", "tease1.mp4", "tease3.mp4", "yufu.png"]);
 function media(name){return available.has(name)?'media/'+name:null}
 const wave=$('#wave'),intro=$('#start'),world=$('#immersive'),screen=$('#screen'),menu=$('#index'),cv=$('#scene'),flat=$('#flat'),dot=$('.bead'),
 txt=$$('#chapters article'),buttons=$$('#path nav button'),header=$('#top'),footer=$('#path'),next=$('#next');

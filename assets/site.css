@@ -337,7 +337,7 @@ dialog.pf-player:not([open]),.pf-player [hidden] {display:none!important}
 .pf-player .pf-resume {position:absolute;background:#08080885;border:1px solid #ffffffad;width:clamp(54px,8vw,82px);height:auto;aspect-ratio:1}
 .pf-player .pf-resume svg {width:37%;height:37%}
 .pf-player .pf-resume:hover {background:#222b}
-.pf-msg {position:relative;font-size:16px}
+.pf-msg {position:relative;font-size:14px;background:#090909c9;color:#fff;padding:.6em 1em;letter-spacing:.06em;border-radius:4px;pointer-events:none}
 .pf-bar {padding-top:5px;padding-bottom:clamp(8px,1.6vh,24px)}
 .pf-player input[type=range] {
   display:block;appearance:none;-webkit-appearance:none;height:26px;cursor:pointer;
