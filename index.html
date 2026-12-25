@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <meta name="author" content="梁振东">
+  <title>作品集 · 梁振东 · 武汉大学</title>
+  <link rel="stylesheet" href="assets/site.css">
+  <script defer src="assets/vendor.js"></script>
+  <script defer src="assets/portfolio.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+  <symbol id="play" viewBox="0 0 20 20"><path fill="currentColor" d="M5.2 3.8q0-1.3 1.08-.7l11 6.2q1 .7 0 1.4l-11 6.2q-1.08.6-1.08-.7Z"/></symbol>
+</defs></svg>
+<div id="stage">
+  <div id="start">
+    <div class="hero-photo" aria-hidden="true">
+    <video id="wave" autoplay muted loop playsinline preload="auto" tabindex="-1" disablepictureinpicture disableremoteplayback
+           src="media/cover.mp4" poster="media/cover.webp">
+    </video>
+  </div>
+  <div class="cover">
+    <h1 aria-label="作品集"><span class="appear appear--mask" style="--d:.42s">作</span><span class="appear appear--mask" style="--d:.52s">品</span><span class="appear appear--mask" style="--d:.62s">集</span></h1>
+    <p class="byline">
+      <span class="appear appear--soft" style="--d:.82s">梁振东</span>
+      <i class="divider appear appear--scale" style="--d:.94s" aria-hidden="true"></i>
+      <span class="school appear appear--soft" style="--d:1.06s">武汉大学</span>
+    </p>
+  </div>
+    <button id="explore" class="appear appear--soft" style="--d:1.28s" data-go="1">下滑浏览作品<svg><use href="#arrow"/></svg></button>
+  </div>
+  <div id="immersive" aria-hidden="true"><div id="flat"></div><canvas id="scene"></canvas><div id="shade"></div></div>
+  <header id="top">
+    <button class="signature" data-go="0" aria-label="梁振东，返回封面">梁振东<span>作品集</span></button>
+    <div class="thread"></div>
+    <button class="ring" id="menu" aria-label="打开作品目录" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M3 9h18M3 15h18" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+  </header>
+  <main id="chapters" aria-live="polite">
+    <article id="work-1" aria-labelledby="name1">
+      <p class="where"><span>01</span>日本九州 · 由布岳</p>
+      <h2 id="name1">火影跑</h2>
+      <p class="credit">Instagram Reels <b>98.9 万次播放</b></p>
+      <p class="intro">在由布岳的草坡上，我和朋友们一起复刻了<span style="white-space:nowrap">《火影忍者》</span>里双臂向后伸的跑姿。</p>
+      <h3>制作思路</h3>
+      <p>一个人结印，能召来几个分身？我把答案留到第五秒。等他转身跑出几步，我再用叠化把一个背影变成四个。</p>
+    </article>
+    <article id="work-2" aria-labelledby="name2">
+      <p class="where"><span>02</span>中国浙江 · 磐安</p>
+      <h2 id="name2">他乡重阳</h2>
+      <p class="credit">人文纪录片<b>联合导演 / 人物跟拍</b></p>
+      <p class="intro">一位巴基斯坦留学生第一次到磐安过重阳。沿着村道往前走，他却想起了家乡。</p>
+      <h3>制作思路</h3>
+      <p>我想从他的目光里看这场仪式。夜里拍炼火，我安排两个机位，一个对着踏过炭火的脚，另一个留在他身边，等他脸上的反应。</p>
+      <div class="pan-editions" role="group" aria-label="《他乡重阳》有字幕终版">
+        <a class="pan-cut" href="https://pan.baidu.com/s/1df3bF0WOQVvHkm_dhzdTlA?pwd=3333" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="在新标签页打开百度网盘的《他乡重阳》有字幕终版，提取码 3333">
+          <span>有字幕终版</span>
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 16 16 4M5 4h11v11" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>
+        </a>
+        <span class="pan-host">百度网盘</span>
+        <button type="button" class="pan-copy" aria-label="复制百度网盘提取码 3333" title="复制提取码">
+          <span class="pan-status" aria-live="polite">提取码</span>
+          <b>3333</b>
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="1.4"/><path d="M4.7 13H3.9A1.4 1.4 0 0 1 2.5 11.6V3.9A1.4 1.4 0 0 1 3.9 2.5h7.7A1.4 1.4 0 0 1 13 3.9v.8"/></svg>
+        </button>
+      </div>
+    </article>
+    <article id="work-3" aria-labelledby="name3">
+      <p class="where"><span>03</span>中国湖北 · 武汉大学</p>
+      <h2 id="name3">薪火腾飞</h2>
+      <p class="credit">体育纪录片<b>后勤协调 / 部分拍摄</b></p>
+      <p class="intro">我们跟着武汉大学新闻与传播学院男篮，记录他们征战 2026 年「腾飞杯」的故事。</p>
+      <h3>制作思路</h3>
+      <p>我想用十秒拍出落后的滋味。比分牌上是 <span style="white-space:nowrap">53 比 24</span>，镜头切到替补席，一名队员望向球场，又慢慢低下头。</p>
+    </article>
+  </main>
+  <button id="screen" aria-label="点击播放" hidden>
+    <span class="playmark"><i><svg><use href="#play"/></svg></i><span id="prompt"></span></span>
+  </button>
+  <footer id="path">
+    <nav aria-label="实景切换">
+      <button data-go="1"><span>01</span>由布岳</button>
+      <button data-go="2"><span>02</span>磐安</button>
+      <button data-go="3"><span>03</span>武汉大学</button>
+    </nav>
+    <div class="steps"><button class="ring" id="prev" aria-label="上一页"><svg><use href="#arrow"/></svg></button><button class="ring" id="next" aria-label="下一页"><svg><use href="#arrow"/></svg></button></div>
+  </footer>
+  <div class="bead" aria-hidden="true"></div>
+</div>
+<div id="runway" aria-hidden="true"></div>
+<dialog id="index" aria-label="作品目录">
+  <div class="indexHeader"><span>作品目录</span><button id="dismiss" class="ring" aria-label="关闭目录"><svg><use href="#x"/></svg></button></div>
+  <nav>
+    <button data-go="0"><span>00</span>作品集<small>封面</small></button>
+    <button data-go="1"><span>01</span>火影跑<small>由布岳</small></button>
+    <button data-go="2"><span>02</span>他乡重阳<small>磐安</small></button>
+    <button data-go="3"><span>03</span>薪火腾飞<small>武汉大学</small></button>
+  </nav>
+</dialog>
+</body>
+</html>
