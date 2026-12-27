@@ -1,3 +1,4 @@
+const onlineFilms={"other": "https://liang-zhendong-films.candydotterel7.chatgpt.site/", "mirror": false};
 function buildLodge(T,g){
   const packs=new Map(), dummy=new T.Object3D(), up=new T.Vector3(0,1,0);
   let seed=765;const rnd=()=>((seed=1664525*seed+1013904223>>>0)/4294967296);
@@ -1429,68 +1430,116 @@ function createPlayer(getAsset, captions, onToggle) {
   mode.type='button';
   mode.className='pf-mode';
   $('sound').before(mode,direct);
-  let sources=[], selected=0, requested=0, resumeAt=0, failTimer=0;
+  const site=typeof onlineFilms==='object' && /^https?:$/.test(location.protocol) ? onlineFilms : null;
+  const station=document.createElement('a');
+  station.className='pf-station';
+  station.target='_blank';
+  station.rel='noopener noreferrer';
+  station.textContent='备用站';
+  station.title='在另一站继续观看';
+  let scene=0, carry=Number(new URLSearchParams(location.search).get('t'))||0;
+  function refreshStation(){
+    if(!site || !scene)return;
+    const sec=Math.max(0,Math.floor(resumeAt || media?.currentTime || 0));
+    station.href=site.other+(sec?'?t='+sec:'')+['','#reel','#panan','#game'][scene];
+  }
+  station.onclick=()=>{refreshStation();media?.pause()};
+  if(site)$('close').before(station);
+  let sources=[], selected=0, requested=0, resumeAt=0, failTimer=0, stream=null, fixedQuality=false, interrupted=false;
   const attempted=new Set();
+  function releaseStream(){
+    const old=stream;
+    stream=null;
+    if(old)old.destroy();
+  }
   function clearWait() {
     clearTimeout(waitTimer);
     clearTimeout(failTimer);
     failTimer=0;
-    if (!media?.error) $('msg').textContent = '';
+    if (!media?.error && !interrupted) $('msg').textContent = '';
   }
   function buffering() {
-    if(failTimer || !media || media.error)return;
+    if(failTimer || !media || media.error || interrupted)return;
     const el=media, id=requested;
     waitTimer = setTimeout(() => {
       if(el===media && !el.paused && !el.error && id===requested)
         $('msg').textContent = el.currentTime ? '正在缓冲…' : '正在加载…';
     }, 350);
-    // One timer per stall. Repeated waiting events must not postpone recovery.
+    // Do not abandon a transfer just because the first frame is taking a few seconds.
     failTimer=setTimeout(()=>{
       failTimer=0;
-      if(el!==media || id!==requested || el.paused || el.readyState>=3)return;
-      const lite=sources.findIndex(s=>s.label==='流畅');
-      if(lite>=0 && !attempted.has(lite))select(lite,true);
-      else $('msg').textContent = sources.length>1?'加载较慢，可切换版本或直接打开':'加载较慢，可直接打开';
-    }, 4200);
+      if(el!==media || id!==requested || el.paused)return;
+      if(el.readyState>=3){clearWait();return}
+      const next=nextSource();
+      if(next!==-1)select(next,true);
+      else $('msg').textContent=site?'加载较慢，可切换画质或打开备用站':'加载较慢，可直接打开';
+    }, 12000);
+  }
+  function nextSource(){
+    return sources.findIndex((s,i)=>!attempted.has(i) && (!fixedQuality || s.label===sources[selected].label));
   }
   function failed(){
-    if(!media)return;
-    const next=sources.findIndex((s,i)=>!attempted.has(i));
+    if(!media || interrupted)return;
+    const next=nextSource();
     if(next!==-1){select(next,true);return}
+    interrupted=true;
     clearWait();
+    media.pause();
     state();
-    $('msg').textContent='加载失败，点画面重试或直接打开';
+    $('msg').textContent=site?'播放中断，点画面重试或打开备用站':'加载失败，点画面重试或直接打开';
     $('resume').hidden=true;
   }
   function select(index,autoplay) {
     const el=media;
     if(!el)return;
     const where=el.ended?0:(resumeAt||el.currentTime);
+    interrupted=false;
     clearWait();
     selected=index;
     attempted.add(index);
-    requested++;
+    const id=++requested;
+    releaseStream();
     const choice=sources[index];
-    mode.hidden=sources.length<2;
+    mode.hidden=otherVersion()<0;
     mode.textContent=choice.label+' ⇄';
     const version=s=>s.label==='原版'?s.label:s.label+'版';
     mode.title=mode.hidden?'':'切换至'+version(sources[otherVersion()]);
     mode.setAttribute('aria-label','当前'+version(choice)+'，'+mode.title);
-    direct.href=choice.url;
-    direct.textContent='直接打开 ↗';
+    direct.href=choice.direct||choice.url;
+    direct.textContent=choice.liteLink?'流畅直播':'直接打开';
     direct.title=soundtrack?'单独打开原声':'单独打开影片';
     direct.setAttribute('aria-label',direct.title);
     bar.disabled=true;
     $('msg').textContent='';
-    el.src=choice.url;
     resumeAt=where;
+    if(choice.hls && window.Hls?.isSupported()){
+      if(el.error){el.removeAttribute('src');el.load()}
+      const client=stream=new Hls({
+        enableWorker:false, progressive:true, maxBufferLength:28, maxMaxBufferLength:44,
+        backBufferLength:18, startPosition:where, startFragPrefetch:true,
+        manifestLoadPolicy:{default:{maxTimeToFirstByteMs:4500,maxLoadTimeMs:9000,
+          timeoutRetry:{maxNumRetry:1,retryDelayMs:300,maxRetryDelayMs:600},
+          errorRetry:{maxNumRetry:1,retryDelayMs:300,maxRetryDelayMs:600}}}
+      });
+      client.on(Hls.Events.ERROR,(_,info)=>{
+        if(info.fatal && stream===client && id===requested && media===el)failed();
+      });
+      try{client.loadSource(choice.url);client.attachMedia(el)}
+      catch{failed();return}
+    }else el.src=choice.url;
+    refreshStation();
     if (autoplay)play();
     state();
   }
-  function otherVersion(){return selected===0?1:0}
+  function otherVersion(){
+    const desired=sources[selected].label==='原版'?'流畅':'原版';
+    return sources.findIndex(s=>s.label===desired);
+  }
   mode.onclick=()=>{
+    if(!media||otherVersion()<0)return;
+    fixedQuality=true;
     attempted.clear();
-    select(otherVersion(),!media.paused||!!media.error);
+    select(otherVersion(),!media.paused||!!media.error||interrupted);
   };
   const cache = new Map();
   function still(k) {
@@ -1516,6 +1565,7 @@ function createPlayer(getAsset, captions, onToggle) {
       $('now').textContent = elapsed;
       $('end').textContent = ' / ' + length;
     }
+    if(site && (t|0)!==Number(station.dataset.pos)){station.dataset.pos=t|0;refreshStation()}
     if (!soundtrack) return;
     const pos = Math.max(0, cueIndex(times, t)), k = times[pos][1];
     if (k !== picture) {
@@ -1534,7 +1584,7 @@ function createPlayer(getAsset, captions, onToggle) {
     if (!media) return;
     const paused = media.paused || media.ended || !!media.error;
     if (paused) clearWait();
-    $('resume').hidden = !paused || !!media.error;
+    $('resume').hidden = !paused || !!media.error || interrupted;
     icon($('toggle'), paused ? 'play' : 'pause', media.error ? '重新加载' : paused ? '播放' : '暂停');
     clearInterval(tick);
     if (soundtrack && !paused) tick = setInterval(sync, 85);
@@ -1562,9 +1612,10 @@ function createPlayer(getAsset, captions, onToggle) {
   document.addEventListener('fullscreenchange', updateFs);
   function play() {
     const current = media, id=requested;
-    if (current.error) {
+    if (current.error || interrupted) {
       attempted.clear();
-      select(0,true);
+      const quality=sources[selected].label;
+      select(fixedQuality?sources.findIndex(s=>s.label===quality):0,true);
       return;
     }
     if (current.readyState < 3) buffering();
@@ -1587,6 +1638,8 @@ function createPlayer(getAsset, captions, onToggle) {
   function open(n) {
     if (media || ![1,2,3].includes(n)) return;
     const source = n === 2 ? getAsset('country.mp4') : getAsset(n === 1 ? 'reel.mp4' : 'game.mp4');
+    scene=n;
+    d.classList.toggle('pf-audio',n===2&&!source);
     before = document.activeElement;
     soundtrack = n === 2 && !source;
     finalCut.hidden = !soundtrack;
@@ -1626,18 +1679,28 @@ function createPlayer(getAsset, captions, onToggle) {
       for (const evt of events.split(' ')) el.addEventListener(evt, () => { if (media === el) fn(); });
     }
     art.appendChild(media);
-    sources=[{label:'原版',url:source||getAsset('country.m4a')}];
+    sources=[];
     const lite=getAsset(['','reel-lite.mp4','road-lite.mp3','game-lite.mp4'][n]);
+    const original=soundtrack?getAsset('country.m4a'):source;
+    if(site && n===3 && (window.Hls?.isSupported() || el.canPlayType('application/vnd.apple.mpegurl'))){
+      sources.push({label:'原版',url:'stream/game/main.m3u8',hls:true,direct:original||lite,liteLink:!original});
+    }
+    if(original)sources.push({label:'原版',url:original});
+    if(site && n!==3 && original && !site.mirror){
+      sources.push({label:'原版',url:site.other+original});
+    }
     if(lite&&(n!==2||soundtrack))sources.push({label:'流畅',url:lite});
     const alt=n!==2&&getAsset(n===1?'reel-alt.webm':'game-alt.webm');
     if(alt&&el.canPlayType('video/webm; codecs="vp9, opus"'))sources.push({label:'兼容',url:alt});
-    const net=navigator.connection;
-    const small=matchMedia('(max-width: 740px), (pointer: coarse)').matches;
-    const limited=net?.saveData || /2g|3g/.test(net?.effectiveType) || net?.downlink<2;
-    let first=lite&&(small||limited)&&sources.length>1?1:0;
+    const conserve=navigator.connection?.saveData;
+    let first=conserve && lite?Math.max(0,sources.findIndex(s=>s.label==='流畅')):0;
     if(sources.length>1&&!el.canPlayType(soundtrack?'audio/mp4':'video/mp4'))first=sources.length-1;
     attempted.clear();
+    fixedQuality=false;
     resumeAt=0;
+    if(site && location.hash===['','#reel','#panan','#game'][n]&&carry>0&&Number.isFinite(carry)){
+      resumeAt=Math.min(carry,[0,11,996,414][n]);carry=0;
+    }
     try{d.showModal()}catch{d.setAttribute('open','');$('close').focus()}
     onToggle(true);
     volume();
@@ -1650,6 +1713,9 @@ function createPlayer(getAsset, captions, onToggle) {
     const old = media;
     media = null;
     requested++;
+    interrupted=false;
+    releaseStream();
+    scene=0;
     resumeAt=0;
     sources=[];
     direct.removeAttribute('href');
