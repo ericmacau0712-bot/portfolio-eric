@@ -1473,8 +1473,9 @@ function createPlayer(getAsset, captions, onToggle) {
     const choice=sources[index];
     mode.hidden=sources.length<2;
     mode.textContent=choice.label+' ⇄';
-    mode.title='切换至'+sources[(index+1)%sources.length].label+'版';
-    mode.setAttribute('aria-label','当前'+choice.label+'版，'+mode.title+'版');
+    const version=s=>s.label==='原版'?s.label:s.label+'版';
+    mode.title=mode.hidden?'':'切换至'+version(sources[otherVersion()]);
+    mode.setAttribute('aria-label','当前'+version(choice)+'，'+mode.title);
     direct.href=choice.url;
     direct.textContent='直接打开 ↗';
     direct.title=soundtrack?'单独打开原声':'单独打开影片';
@@ -1486,10 +1487,10 @@ function createPlayer(getAsset, captions, onToggle) {
     if (autoplay)play();
     state();
   }
+  function otherVersion(){return selected===0?1:0}
   mode.onclick=()=>{
-    const next=sources[selected].label==='原版'?1:0;
     attempted.clear();
-    select(next,!media.paused||!!media.error);
+    select(otherVersion(),!media.paused||!!media.error);
   };
   const cache = new Map();
   function still(k) {
