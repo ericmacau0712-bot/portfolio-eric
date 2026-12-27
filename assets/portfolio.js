@@ -1421,38 +1421,76 @@ function createPlayer(getAsset, captions, onToggle) {
     return left - 1;
   }
   let media = null, soundtrack = false, before = null, picture = 0, showSubs = true, tick = 0, waitTimer = 0;
-  const direct=document.createElement('a');
+  const direct=document.createElement('a'), mode=document.createElement('button');
   direct.className='pf-direct';
   direct.target='_blank';
   direct.rel='noopener';
-  direct.hidden=true;
-  direct.onclick=event=>{event.stopPropagation();media?.pause()};
-  stage.append(direct);
-  let linkTimer=0;
-  function showLink() {
-    if (!media || !/^https?:/.test(media.src)) return;
-    direct.href=media.src;
-    direct.textContent=soundtrack?'直接打开原声 ↗':'直接打开原片 ↗';
-    direct.hidden=false;
-  }
+  direct.onclick=()=>media?.pause();
+  mode.type='button';
+  mode.className='pf-mode';
+  $('sound').before(mode,direct);
+  let sources=[], selected=0, requested=0, resumeAt=0, failTimer=0;
+  const attempted=new Set();
   function clearWait() {
     clearTimeout(waitTimer);
-    clearTimeout(linkTimer);
-    if (!media?.error) {
-      $('msg').textContent = '';
-      direct.hidden=true;
-    }
+    clearTimeout(failTimer);
+    failTimer=0;
+    if (!media?.error) $('msg').textContent = '';
   }
   function buffering() {
-    clearTimeout(waitTimer);
-    clearTimeout(linkTimer);
-    linkTimer=setTimeout(()=>{if(media && !media.paused && media.readyState < 3) showLink()},7200);
+    if(failTimer || !media || media.error)return;
+    const el=media, id=requested;
     waitTimer = setTimeout(() => {
-      if (media && !media.paused && !media.error && media.readyState < 3) {
-        $('msg').textContent = media.currentTime ? '正在缓冲…' : '正在加载…';
-      }
-    }, 450);
+      if(el===media && !el.paused && !el.error && id===requested)
+        $('msg').textContent = el.currentTime ? '正在缓冲…' : '正在加载…';
+    }, 350);
+    // One timer per stall. Repeated waiting events must not postpone recovery.
+    failTimer=setTimeout(()=>{
+      failTimer=0;
+      if(el!==media || id!==requested || el.paused || el.readyState>=3)return;
+      const lite=sources.findIndex(s=>s.label==='流畅');
+      if(lite>=0 && !attempted.has(lite))select(lite,true);
+      else $('msg').textContent = sources.length>1?'加载较慢，可切换版本或直接打开':'加载较慢，可直接打开';
+    }, 4200);
   }
+  function failed(){
+    if(!media)return;
+    const next=sources.findIndex((s,i)=>!attempted.has(i));
+    if(next!==-1){select(next,true);return}
+    clearWait();
+    state();
+    $('msg').textContent='加载失败，点画面重试或直接打开';
+    $('resume').hidden=true;
+  }
+  function select(index,autoplay) {
+    const el=media;
+    if(!el)return;
+    const where=el.ended?0:(resumeAt||el.currentTime);
+    clearWait();
+    selected=index;
+    attempted.add(index);
+    requested++;
+    const choice=sources[index];
+    mode.hidden=sources.length<2;
+    mode.textContent=choice.label+' ⇄';
+    mode.title='切换至'+sources[(index+1)%sources.length].label+'版';
+    mode.setAttribute('aria-label','当前'+choice.label+'版，'+mode.title+'版');
+    direct.href=choice.url;
+    direct.textContent='直接打开 ↗';
+    direct.title=soundtrack?'单独打开原声':'单独打开影片';
+    direct.setAttribute('aria-label',direct.title);
+    bar.disabled=true;
+    $('msg').textContent='';
+    el.src=choice.url;
+    resumeAt=where;
+    if (autoplay)play();
+    state();
+  }
+  mode.onclick=()=>{
+    const next=sources[selected].label==='原版'?1:0;
+    attempted.clear();
+    select(next,!media.paused||!!media.error);
+  };
   const cache = new Map();
   function still(k) {
     if (!cache.has(k)) {
@@ -1466,7 +1504,7 @@ function createPlayer(getAsset, captions, onToggle) {
   }
   function sync() {
     if (!media) return;
-    const t = media.currentTime;
+    const t = resumeAt || media.currentTime;
     if (Number.isFinite(media.duration) && media.duration > 0) {
       bar.disabled = false;
       bar.max = media.duration;
@@ -1522,16 +1560,18 @@ function createPlayer(getAsset, captions, onToggle) {
   }
   document.addEventListener('fullscreenchange', updateFs);
   function play() {
-    const current = media;
+    const current = media, id=requested;
     if (current.error) {
-      $('msg').textContent = '';
-      current.load();
+      attempted.clear();
+      select(0,true);
+      return;
     }
     if (current.readyState < 3) buffering();
-    current.play().catch(e => {
-      if (current !== media) return;
+    current.play()?.catch(e => {
+      if (current !== media || requested!==id || e.name==='AbortError')return;
+      if (e.name==='NotSupportedError'){failed();return}
       state();
-      if (e.name !== 'AbortError') showLink();
+      $('resume').hidden=false;
     });
   }
   function toggle() {
@@ -1553,7 +1593,7 @@ function createPlayer(getAsset, captions, onToggle) {
     $('edition').textContent = soundtrack ? '原声版 · 剧照与字幕' : n === 1 ? 'Instagram Reels' : '纪录片';
     $('msg').textContent = '';
     $('now').textContent = '00:00';
-    $('end').textContent = ' / --:--';
+    $('end').textContent = ' / '+['','00:12',soundtrack?'16:37':'--:--','06:55'][n];
     $('caption').textContent = '';
     bar.value = 0;
     bar.disabled = true;
@@ -1563,32 +1603,55 @@ function createPlayer(getAsset, captions, onToggle) {
     media = document.createElement(soundtrack ? 'audio' : 'video');
     media.className = 'pf-media';
     media.playsInline = true;
+    media.setAttribute('playsinline','');
+    media.setAttribute('webkit-playsinline','');
+    media.setAttribute('x5-playsinline','');
     media.preload = 'auto';
     if (!soundtrack) media.poster = getAsset(n === 1 ? 'reel.jpg' : 'basket.jpg');
     media.setAttribute('aria-label', head.textContent);
     const el = media;
     for (const [events, fn] of [
+      ['loadedmetadata', () => {
+        if(resumeAt>0 && Number.isFinite(el.duration)){
+          el.currentTime=Math.min(resumeAt,Math.max(0,el.duration-.05));
+          resumeAt=0;
+        }
+      }],
       ['loadedmetadata timeupdate seeking seeked durationchange', sync],
       ['play playing pause ended', state], ['volumechange', volume],
-      ['waiting', buffering], ['playing canplay', clearWait],
-      ['error', () => { $('msg').textContent = '加载失败，点击画面重试'; state(); showLink(); }]
+      ['waiting', buffering], ['playing', clearWait],
+      ['error', () => {if(el.error)failed()}]
     ]) {
       for (const evt of events.split(' ')) el.addEventListener(evt, () => { if (media === el) fn(); });
     }
     art.appendChild(media);
-    media.src = source || getAsset('country.m4a');
-    d.showModal();
+    sources=[{label:'原版',url:source||getAsset('country.m4a')}];
+    const lite=getAsset(['','reel-lite.mp4','road-lite.mp3','game-lite.mp4'][n]);
+    if(lite&&(n!==2||soundtrack))sources.push({label:'流畅',url:lite});
+    const alt=n!==2&&getAsset(n===1?'reel-alt.webm':'game-alt.webm');
+    if(alt&&el.canPlayType('video/webm; codecs="vp9, opus"'))sources.push({label:'兼容',url:alt});
+    const net=navigator.connection;
+    const small=matchMedia('(max-width: 740px), (pointer: coarse)').matches;
+    const limited=net?.saveData || /2g|3g/.test(net?.effectiveType) || net?.downlink<2;
+    let first=lite&&(small||limited)&&sources.length>1?1:0;
+    if(sources.length>1&&!el.canPlayType(soundtrack?'audio/mp4':'video/mp4'))first=sources.length-1;
+    attempted.clear();
+    resumeAt=0;
+    try{d.showModal()}catch{d.setAttribute('open','');$('close').focus()}
     onToggle(true);
-    state();
     volume();
     updateFs();
-    play();
+    select(first,true);
   }
   function close() {
     if (!media) return;
     if (document.fullscreenElement === shell) document.exitFullscreen().catch(()=>{});
     const old = media;
     media = null;
+    requested++;
+    resumeAt=0;
+    sources=[];
+    direct.removeAttribute('href');
     clearWait();
     old.pause();
     old.removeAttribute('src');
@@ -1597,7 +1660,8 @@ function createPlayer(getAsset, captions, onToggle) {
     if (picture) still(picture).classList.remove('is-current');
     picture = 0;
     art.replaceChildren();
-    if (d.open) d.close();
+    if (d.open && d.close) d.close();
+    else d.removeAttribute('open');
     onToggle(false);
     if (before?.isConnected) before.focus({preventScroll:true});
   }
@@ -1719,7 +1783,7 @@ function createReader(asset, stories, onChange) {
 (()=>{
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s)),clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
-const available=new Set(["basket.jpg", "country.m4a", "court.jpg", "cover-web.mp4", "cover.mp4", "cover.webp", "fallback1.jpg", "fallback1m.jpg", "fallback2.jpg", "fallback2m.jpg", "fallback3.jpg", "fallback3m.jpg", "fallback4.jpg", "fallback4m.jpg", "game.mp4", "p1.webp", "p13.webp", "p19.webp", "p21.webp", "p23.webp", "p3.webp", "p31.webp", "p32.webp", "p4.webp", "p5.webp", "press-20250420.jpg", "press-20251220.jpg", "reel.jpg", "reel.mp4", "tease1.mp4", "tease3.mp4", "yufu.png"]);
+const available=new Set(["basket.jpg", "country.m4a", "court.jpg", "cover-web.mp4", "cover.mp4", "cover.webp", "fallback1.jpg", "fallback1m.jpg", "fallback2.jpg", "fallback2m.jpg", "fallback3.jpg", "fallback3m.jpg", "fallback4.jpg", "fallback4m.jpg", "game-alt.webm", "game-lite.mp4", "game.mp4", "p1.webp", "p13.webp", "p19.webp", "p21.webp", "p23.webp", "p3.webp", "p31.webp", "p32.webp", "p4.webp", "p5.webp", "press-20250420.jpg", "press-20251220.jpg", "reel-alt.webm", "reel-lite.mp4", "reel.jpg", "reel.mp4", "road-lite.mp3", "tease1.mp4", "tease3.mp4", "yufu.png"]);
 function media(name){return available.has(name)?'media/'+name:null}
 const wave=$('#wave'),intro=$('#start'),world=$('#immersive'),screen=$('#screen'),menu=$('#index'),cv=$('#scene'),flat=$('#flat'),dot=$('.bead'),
 txt=$$('#chapters article'),buttons=$$('#path nav button'),header=$('#top'),footer=$('#path'),next=$('#next');
@@ -1812,7 +1876,7 @@ addEventListener('touchstart',e=>{if(locked()||e.touches.length!==1)return;touch
 addEventListener('touchmove',e=>{
   if(touchStart==null||e.touches.length!==1||locked())return;
   swipe=touchStart-e.touches[0].clientY;
-  if(e.cancelable&&Math.abs(swipe)>6)e.preventDefault()
+  if(e.cancelable&&Math.abs(swipe)>(e.target.closest('button,a')?34:6))e.preventDefault()
 },{passive:false});
 addEventListener('touchend',()=>{if(!locked()&&touchStart!=null&&Math.abs(swipe)>34){const dest=goal+Math.sign(swipe);requestAnimationFrame(()=>go(dest))}touchStart=null},{passive:true});
 addEventListener('touchcancel',()=>{touchStart=null});
@@ -1847,7 +1911,8 @@ $$('[data-go]').forEach(btn=>btn.onclick=()=>{if(menu.open){menu.close();pause()
 $('#prev').onclick=()=>go(goal-1);
 next.onclick=()=>go(goal===count?0:goal+1);
 screen.onpointerenter=()=>hover=true;screen.onpointerleave=()=>hover=false;
-screen.onclick=()=>{if(last>0&&Math.abs(cur-last)<.23)player.open(last)};
+screen.onclick=()=>{if(!screen.hidden&&!screen.inert&&notes[last])player.open(last)};
+$$('[data-film]').forEach(btn=>btn.onclick=()=>player.open(+btn.dataset.film));
 window.addEventListener('pointermove',e=>{
   if(e.pointerType!=='mouse')return;
   pointer.x=e.clientX/w*2-1;pointer.y=e.clientY/h*2-1;
@@ -1954,7 +2019,12 @@ function run(ts){
   if(gallery)try{box=gallery.draw(p,motion,pointer,hover)}catch(e){console.error(e);fallback()}
   if(n&&!screen.hidden)position(box||flatBox(n))
 }
-if(location.hash==='#macau')go(4,true);
-addEventListener('hashchange',()=>{if(location.hash==='#macau')go(4)});
+function deepLink(instant){
+  const scene=['#cover','#reel','#panan','#game','#macau'].indexOf(location.hash);
+  if(scene>=0)go(scene,instant);
+}
+deepLink(true);
+addEventListener('hashchange',()=>deepLink(false));
+$('#plain-films')?.remove();
 requestAnimationFrame(run)
 })();

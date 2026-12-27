@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#000000">
   <meta name="author" content="梁振东">
   <title>作品集 · 梁振东 · 武汉大学</title>
-  <link rel="stylesheet" href="assets/site.css?v=d77b7348">
+  <link rel="stylesheet" href="assets/site.css?v=f4aee3bc">
   <script defer src="assets/vendor.js"></script>
-  <script defer src="assets/portfolio.js?v=1be50d25"></script>
+  <script defer src="assets/portfolio.js?v=c42d9377"></script>
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
@@ -43,7 +43,8 @@
   <main id="chapters" aria-live="polite">
     <article id="work-1" aria-labelledby="name1">
       <p class="where"><span>01</span>日本九州 · 由布岳</p>
-      <h2 id="name1">火影跑</h2>
+      <div class="film-name"><h2 id="name1">火影跑</h2>
+        <button type="button" class="watch" data-film="1" aria-label="播放《火影跑》"><svg aria-hidden="true"><use href="#play"/></svg>播放</button></div>
       <p class="credit">Instagram Reels <b>98.9 万次播放</b></p>
       <p class="intro">在由布岳的草坡上，我和朋友们一起复刻了<span style="white-space:nowrap">《火影忍者》</span>里双臂向后伸的跑姿。</p>
       <h3>制作思路</h3>
@@ -51,7 +52,8 @@
     </article>
     <article id="work-2" aria-labelledby="name2">
       <p class="where"><span>02</span>中国浙江 · 磐安</p>
-      <h2 id="name2">他乡重阳</h2>
+      <div class="film-name"><h2 id="name2">他乡重阳</h2>
+        <button type="button" class="watch" data-film="2" aria-label="播放《他乡重阳》原声版"><svg aria-hidden="true"><use href="#play"/></svg>原声</button></div>
       <p class="credit">人文纪录片<b>联合导演 / 人物跟拍</b></p>
       <p class="intro">一位巴基斯坦留学生第一次到磐安过重阳。沿着村道往前走，他却想起了家乡。</p>
       <h3>制作思路</h3>
@@ -71,7 +73,8 @@
     </article>
     <article id="work-3" aria-labelledby="name3">
       <p class="where"><span>03</span>中国湖北 · 武汉大学</p>
-      <h2 id="name3">薪火腾飞</h2>
+      <div class="film-name"><h2 id="name3">薪火腾飞</h2>
+        <button type="button" class="watch" data-film="3" aria-label="播放《薪火腾飞》"><svg aria-hidden="true"><use href="#play"/></svg>播放</button></div>
       <p class="credit">体育纪录片<b>后勤协调 / 部分拍摄</b></p>
       <p class="intro">我们跟着武汉大学新闻与传播学院男篮，记录他们征战 2026 年「腾飞杯」的故事。</p>
       <h3>制作思路</h3>
@@ -154,5 +157,15 @@
     </div>
   </div>
 </dialog>
+<nav id="plain-films" aria-label="直接打开作品">
+  <a href="media/reel-lite.mp4">火影跑</a>
+  <a href="media/road-lite.mp3">他乡重阳 · 原声</a>
+  <a href="media/game-lite.mp4">薪火腾飞</a>
+</nav>
+<style>
+#plain-films{position:fixed;inset:auto 0 0;z-index:30;display:flex;justify-content:center;gap:4vw;padding:20px 4px;background:#111;color:white;font:14px/1.5 sans-serif;animation:wait-for-gallery 6s step-end}
+#plain-films a{color:inherit}
+@keyframes wait-for-gallery{from{visibility:hidden}to{visibility:visible}}
+</style>
 </body>
 </html>
