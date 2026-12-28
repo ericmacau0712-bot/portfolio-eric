@@ -1,4 +1,4 @@
-const onlineFilms={"other": "https://liang-zhendong-films.candydotterel7.chatgpt.site/", "mirror": false};
+const onlineFilms={"other": "https://liang-zhendong-films.candydotterel7.chatgpt.site/", "mirror": false, "country": "stream/country/main.m3u8"};
 function buildLodge(T,g){
   const packs=new Map(), dummy=new T.Object3D(), up=new T.Vector3(0,1,0);
   let seed=765;const rnd=()=>((seed=1664525*seed+1013904223>>>0)/4294967296);
@@ -1095,7 +1095,7 @@ function gallery3D(canvas,getAsset,lowMotion){
   const vec=(...a)=>new T.Vector3(...a), u=value=>({value});
   const zero=new T.Vector2(), stills={}, scenes=[], texload=new T.TextureLoader();
   const picture=key=>stills[key]||(stills[key]=texload.load(getAsset(key)));
-  const films=[null, 'tease1.mp4', null,'tease3.mp4'].map(name=>{
+  const films=[null, 'tease1.mp4', getAsset('tease2.mp4')?'tease2.mp4':null,'tease3.mp4'].map(name=>{
     if(!name)return;
     const el=document.createElement('video');
     el.loop=el.muted=el.defaultMuted=el.playsInline=true;el.preload='none';
@@ -1439,7 +1439,7 @@ function createPlayer(getAsset, captions, onToggle) {
   station.title='在另一站继续观看';
   let scene=0, carry=Number(new URLSearchParams(location.search).get('t'))||0;
   function refreshStation(){
-    if(!site || !scene)return;
+    if(!site || !scene || station.hidden)return;
     const sec=Math.max(0,Math.floor(resumeAt || media?.currentTime || 0));
     station.href=site.other+(sec?'?t='+sec:'')+['','#reel','#panan','#game'][scene];
   }
@@ -1472,7 +1472,7 @@ function createPlayer(getAsset, captions, onToggle) {
       if(el.readyState>=3){clearWait();return}
       const next=nextSource();
       if(next!==-1)select(next,true);
-      else $('msg').textContent=site?'加载较慢，可切换画质或打开备用站':'加载较慢，可直接打开';
+      else $('msg').textContent=site?(scene===2?'加载较慢，可打开百度网盘':'加载较慢，可切换画质或打开备用站'):'加载较慢，可直接打开';
     }, 12000);
   }
   function nextSource(){
@@ -1486,7 +1486,7 @@ function createPlayer(getAsset, captions, onToggle) {
     clearWait();
     media.pause();
     state();
-    $('msg').textContent=site?'播放中断，点画面重试或打开备用站':'加载失败，点画面重试或直接打开';
+    $('msg').textContent=site?(scene===2?'播放中断，点画面重试或打开百度网盘':'播放中断，点画面重试或打开备用站'):'加载失败，点画面重试或直接打开';
     $('resume').hidden=true;
   }
   function select(index,autoplay) {
@@ -1506,13 +1506,14 @@ function createPlayer(getAsset, captions, onToggle) {
     mode.title=mode.hidden?'':'切换至'+version(sources[otherVersion()]);
     mode.setAttribute('aria-label','当前'+version(choice)+'，'+mode.title);
     direct.href=choice.direct||choice.url;
-    direct.textContent=choice.liteLink?'流畅直播':'直接打开';
-    direct.title=soundtrack?'单独打开原声':'单独打开影片';
+    direct.textContent=choice.cloud?'百度网盘':choice.liteLink?'流畅直播':'直接打开';
+    direct.title=choice.cloud?'打开百度网盘中的原片，提取码 3333':soundtrack?'单独打开原声':'单独打开影片';
+    direct.rel='noopener noreferrer';
     direct.setAttribute('aria-label',direct.title);
     bar.disabled=true;
     $('msg').textContent='';
     resumeAt=where;
-    if(choice.hls && window.Hls?.isSupported()){
+    if(choice.hls && !choice.native && window.Hls?.isSupported()){
       if(el.error){el.removeAttribute('src');el.load()}
       const client=stream=new Hls({
         enableWorker:false, progressive:true, maxBufferLength:28, maxMaxBufferLength:44,
@@ -1637,17 +1638,20 @@ function createPlayer(getAsset, captions, onToggle) {
   }
   function open(n) {
     if (media || ![1,2,3].includes(n)) return;
-    const source = n === 2 ? getAsset('country.mp4') : getAsset(n === 1 ? 'reel.mp4' : 'game.mp4');
+    const fullMovie = n===2 && typeof onlineFilms==='object' && onlineFilms.country;
+    const source = fullMovie ? null : getAsset(['','reel.mp4','country.mp4','game.mp4'][n]);
     scene=n;
-    d.classList.toggle('pf-audio',n===2&&!source);
+    station.hidden=!!fullMovie && !site?.mirror && !site?.countryMirror;
+    if(station.hidden)station.removeAttribute('href');
     before = document.activeElement;
-    soundtrack = n === 2 && !source;
+    soundtrack = n === 2 && !fullMovie && !source;
+    d.classList.toggle('pf-audio',soundtrack);
     finalCut.hidden = !soundtrack;
     head.textContent = ['', '火影跑', '他乡重阳', '薪火腾飞'][n];
-    $('edition').textContent = soundtrack ? '原声版 · 剧照与字幕' : n === 1 ? 'Instagram Reels' : '纪录片';
+    $('edition').textContent = fullMovie ? '中英字幕 · 1080p' : soundtrack ? '原声版 · 剧照与字幕' : n === 1 ? 'Instagram Reels' : '纪录片';
     $('msg').textContent = '';
     $('now').textContent = '00:00';
-    $('end').textContent = ' / '+['','00:12',soundtrack?'16:37':'--:--','06:55'][n];
+    $('end').textContent = ' / '+['','00:12',fullMovie?'21:11':soundtrack?'16:37':'--:--','06:55'][n];
     $('caption').textContent = '';
     bar.value = 0;
     bar.disabled = true;
@@ -1661,7 +1665,7 @@ function createPlayer(getAsset, captions, onToggle) {
     media.setAttribute('webkit-playsinline','');
     media.setAttribute('x5-playsinline','');
     media.preload = 'auto';
-    if (!soundtrack) media.poster = getAsset(n === 1 ? 'reel.jpg' : 'basket.jpg');
+    if (!soundtrack) media.poster = getAsset(['','reel.jpg','country.jpg','basket.jpg'][n]) || getAsset('p1.webp');
     media.setAttribute('aria-label', head.textContent);
     const el = media;
     for (const [events, fn] of [
@@ -1680,8 +1684,19 @@ function createPlayer(getAsset, captions, onToggle) {
     }
     art.appendChild(media);
     sources=[];
-    const lite=getAsset(['','reel-lite.mp4','road-lite.mp3','game-lite.mp4'][n]);
+    const lite=fullMovie?null:getAsset(['','reel-lite.mp4','road-lite.mp3','game-lite.mp4'][n]);
     const original=soundtrack?getAsset('country.m4a'):source;
+    if(fullMovie){
+      // Both sites host the complete film. Its bilingual subtitles are part of the image.
+      const native=!!el.canPlayType('application/vnd.apple.mpegurl');
+      const mse=window.Hls?.isSupported();
+      const film={label:'原版',url:fullMovie,hls:true,cloud:true,direct:finalCut.querySelector('a').href};
+      if(native && (!mse || /Apple/.test(navigator.vendor)))sources.push({...film,native:true});
+      if(mse || !native)sources.push(film);
+      if(native && mse && !sources[0].native)sources.push({...film,native:true});
+      // GitHub Pages also allows cross-origin reads from the backup site.
+      if(site?.mirror && mse)sources.push({...film,url:site.other+fullMovie});
+    }
     if(site && n===3 && (window.Hls?.isSupported() || el.canPlayType('application/vnd.apple.mpegurl'))){
       sources.push({label:'原版',url:'stream/game/main.m3u8',hls:true,direct:original||lite,liteLink:!original});
     }
@@ -1699,7 +1714,7 @@ function createPlayer(getAsset, captions, onToggle) {
     fixedQuality=false;
     resumeAt=0;
     if(site && location.hash===['','#reel','#panan','#game'][n]&&carry>0&&Number.isFinite(carry)){
-      resumeAt=Math.min(carry,[0,11,996,414][n]);carry=0;
+      resumeAt=Math.min(carry,[0,11,fullMovie?1270:996,414][n]);carry=0;
     }
     try{d.showModal()}catch{d.setAttribute('open','');$('close').focus()}
     onToggle(true);
@@ -1850,18 +1865,18 @@ function createReader(asset, stories, onChange) {
 (()=>{
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s)),clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
-const available=new Set(["basket.jpg", "country.m4a", "court.jpg", "cover-web.mp4", "cover.mp4", "cover.webp", "fallback1.jpg", "fallback1m.jpg", "fallback2.jpg", "fallback2m.jpg", "fallback3.jpg", "fallback3m.jpg", "fallback4.jpg", "fallback4m.jpg", "game-alt.webm", "game-lite.mp4", "game.mp4", "p1.webp", "p13.webp", "p19.webp", "p21.webp", "p23.webp", "p3.webp", "p31.webp", "p32.webp", "p4.webp", "p5.webp", "press-20250420.jpg", "press-20251220.jpg", "reel-alt.webm", "reel-lite.mp4", "reel.jpg", "reel.mp4", "road-lite.mp3", "tease1.mp4", "tease3.mp4", "yufu.png"]);
+const available=new Set(["basket.jpg", "country.jpg", "court.jpg", "cover-web.mp4", "cover.mp4", "cover.webp", "fallback1.jpg", "fallback1m.jpg", "fallback2.jpg", "fallback2m.jpg", "fallback3.jpg", "fallback3m.jpg", "fallback4.jpg", "fallback4m.jpg", "game-alt.webm", "game-lite.mp4", "game.mp4", "p1.webp", "p13.webp", "p19.webp", "p21.webp", "p23.webp", "p3.webp", "p31.webp", "p32.webp", "p4.webp", "p5.webp", "press-20250420.jpg", "press-20251220.jpg", "reel-alt.webm", "reel-lite.mp4", "reel.jpg", "reel.mp4", "tease1.mp4", "tease2.mp4", "tease3.mp4", "yufu.png"]);
 function media(name){return available.has(name)?'media/'+name:null}
 const wave=$('#wave'),intro=$('#start'),world=$('#immersive'),screen=$('#screen'),menu=$('#index'),cv=$('#scene'),flat=$('#flat'),dot=$('.bead'),
 txt=$$('#chapters article'),buttons=$$('#path nav button'),header=$('#top'),footer=$('#path'),next=$('#next');
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
 wave.muted=true;wave.play().catch(()=>{});
-const notes=['','点击播放全片　00:12','播放原声版　16:37','点击播放全片　06:55',''];
+const notes=['','点击播放全片　00:12','点击播放全片　21:11','点击播放全片　06:55',''];
 const count=txt.length;
 const locked=()=>player.active||reader.open||menu.open;
 const pointer={x:0,y:0};let hover=false,last=-1,cur=0,w=innerWidth,h=innerHeight,gallery,boot=false,
 goal=0,wheelEnd=0,touchStart,manualUntil=0,swipe=0,prev=0,stamp=0,freeze=false;
-const player=createPlayer(media,[[2.966,3.966,"恩恩"],[21.566,24.766,"阿弥陀佛"],[25.266,26.166,"来多"],[38.666,40.766,"i'm syed hammad from Pakistan"],[41.5,43.2,"and i study in remote sensing at"],[43.2,45,"least March wuhan university"],[48.2,50.5,"i've been in China for one and a half year now"],[50.5,53.533,"and this is the first time my friends have invited me"],[53.7,56.666,"to celebrate Chongyang festival in the countryside"],[57.5,58,"oh"],[58,58.8,"this is the"],[59.2,61.066,"i've heard there are many folk"],[61.066,63.666,"traditions here that i've never seen before"],[69.866,75.6,"哈喽拜拜朋友"],[82.2,82.933,"你好"],[82.933,83.733,"哇"],[85.066,90.466,"哈哈 so the old people are going to the same place"],[90.466,91.166,"去寺庙"],[91.166,91.8,"哦去寺庙"],[91.8,92.733,"去 all the"],[93.3,94.3,"呃 Dragon king"],[96.4,97.733,"he can make rain"],[98.066,98.466,"oh"],[98.466,99.933,"for the farmer"],[100,100.566,"farmers"],[100.566,101.733,"yeah so people like"],[101.733,102.8,"pray to him"],[102.8,104.7,"uh"],[105.766,107.9,"there is so many fruit can we eat"],[112.766,114.533,"the fruit is for them"],[114.966,118.3,"yeah but we are a people of them so yes"],[119.166,120.666,"you know what in Pakistan"],[120.733,122.266,"whenever we we give something"],[122.766,124.266,"we give it to the people because"],[124.5,126,"哎你好你好你好"],[126.866,128.333,"巴基斯坦巴铁"],[128.8,130.066,"啊谢谢谢谢"],[133.266,135.266,"华佑身体健康保平安"],[136.333,138.266,"he wish you healthy"],[138.5,139.333,"oh thank you"],[139.333,140.733,"谢谢谢谢谢谢"],[141.166,142.966,"do you wish anything for him"],[142.966,146.5,"i wish that they all be happy and they grow"],[147.966,148.966,"谢谢谢谢啊"],[149.366,150.5,"谢谢谢谢谢谢"],[150.5,151.566,"很难得到啊"],[151.7,152.133,"是的"],[152.133,153.466,"这里很难得的啊"],[153.533,154.4,"哎对"],[154.4,156.933,"他们现在那边打仗也打的很厉害啊"],[157.533,158.466,"也在打仗啊"],[158.466,159.266,"they are asking"],[159.5,161.666,"is there fighting in your country"],[162.4,164.466,"啊 they think you are fighting"],[164.8,166.133,"firstly in the country"],[166.133,168.766,"no no no no no no no no no no"],[176.566,178.6,"but i don't know why they think"],[178.6,179.8,"there is a war in our country"],[180.4,181.2,"呃"],[187.4,190.366,"到那边的就大明村有庙祠庙的嘛"],[190.7,194,"把这个这个四龙四海龙王"],[194,196.066,"小镇龙王给转到那个庙里去了"],[196.066,197.333,"过个夜晚"],[197.966,199.6,"明天再给请到山上去"],[200.266,202.3,"然后呢今天晚上就在那个庙旁边啊"],[202.3,203.1,"8点钟"],[203.6,204.4,"荷花节"],[208.933,210.1,"重大的盗销"],[210.9,211.966,"3座卷头"],[212.066,213,"免费接送"],[213.666,215.266,"乌东的小屯龙啊"],[215.266,216.266,"西黑龙啊到"],[216.5,217.9,"直接到吉米双桥"],[219.4,220.2,"let's check"],[253.6,254.933,"啊"],[262.066,264.2,"uh i want to ask"],[264.7,265.966,"can i hold the flag"],[267.1,268.733,"他他想问一下"],[268.9,270.8,"他能不能举这个旗子"],[271.933,272.766,"what did you ask"],[273.133,273.933,"哦"],[273.933,274.733,"哈哦"],[274.866,276.9,"他想给你 the flag"],[276.9,277.533,"哦对"],[277.533,278.333,"i i i"],[279.3,279.866,"哦 no"],[279.866,280.933,"no no"],[281,282.733,"对 i don't i don't think they will give it"],[282.733,283.966,"because it's not their tradition"],[286.533,287.066,"对 it's OK"],[287.066,288.166,"it's OK don't don't worry"],[290.5,291.266,"i can hold it"],[291.266,293.566,"but if he doesn't want to give it's OK"],[294.066,297.133,"because you know uh some things are their tradition"],[297.4,298.966,"and i'm outsider"],[299.333,301.766,"so maybe that they don't want"],[316.266,317.066,"啊"],[318.6,319.5,"啊谢谢"],[326.933,329.266,"i think this will be the first time a"],[329.266,330.766,"foreigner is holding the flag"],[351.133,351.933,"啊"],[362,362.8,"请进"],[363.366,364.733,"哈哈哈"],[368.466,372.9,"i think China should have more milk tea like Pakistan"],[372.9,375.9,"so it it it because tea is a culture"],[376.3,379.1,"呃 which is common between both countries"],[379.466,383.766,"so maybe it can bring the two countries together"],[386.4,387.2,"嗯"],[390.533,391.333,"有人"],[391.533,392.866,"啊巴基斯坦"],[393.066,395.5,"对你们可以去地图上查一下"],[395.5,398.133,"巴基斯坦在地球上的哪个位置"],[399.666,400.733,"巴基斯坦对吧"],[401.066,404.2,"然后我们非常友好的来看一下"],[404.3,406.666,"虽然他跟我们长得是不一样对吧"],[406.733,408.366,"你看我他的肤色跟什么"],[408.366,409.733,"是不是跟我们长得不一样"],[410.333,412.133,"但他也是我们地球"],[412.133,413.533,"里面共同的一个人"],[414.3,416.466,"就是这个朋友给我们做奶茶喝啊"],[416.466,417.966,"那我们先出去了拜拜"],[417.966,418.4,"拜拜"],[418.4,420.5,"拜拜我们等着喝奶茶啊"],[420.933,421.766,"走快走"],[430.5,431.3,"这么多"],[440.133,441.666,"OK this is very boring"],[444.566,445.366,"i hope so"],[448.5,451.133,"哈哈哈"],[451.133,452.6,"我给你端端下面的"],[456.5,457.333,"谢谢"],[458.733,459.933,"哎拿座拿席子"],[460.366,461.166,"呃"],[468.7,469.5,"其实就是"],[469.5,470.3,"好吃吗"],[470.466,473.333,"他们来了解我们的这个古风文化"],[473.333,474.6,"还有我们的那个"],[474.766,476.2,"呃小镇文化"],[476.333,478.066,"那我觉得有外国人来"],[478.466,480.3,"我们大家一起"],[480.7,481.8,"和和谐谐的啊"],[481.8,482.7,"哈哈"],[482.7,484.466,"谢谢谢谢谢谢谢谢"],[484.466,485.266,"哈哈"],[486.5,487.3,"这是"],[492.5,494.2,"this is like my village"],[495.533,497.166,"so in Pakistan for example"],[497.366,498.466,"flood is a big problem"],[498.7,500.566,"every summer we have floods"],[501.1,503.066,"because of the rain and climate change"],[503.166,505.133,"and a lot of people die from it"],[505.6,506.666,"so you know"],[506.666,508.566,"i study what i study from here"],[508.566,510.966,"and i take these things back to my country"],[511.466,513.733,"and then i use this exact technique"],[513.933,517.6,"with China is using to better the country and to better"],[517.6,520.966,"the city and work for the betterment of the people"],[526.3,528.1,"胡老爷原先"],[528.1,528.9,"呃对胡公"],[528.966,532.533,"他原先是北宋时期的一个清官"],[532.8,534.333,"他的名字叫胡则"],[535.566,537.4,"他为官一任"],[537.866,538.9,"造福百姓"],[539.066,540.766,"啊那在他过世以后"],[540.866,544.133,"啊被老百姓就供奉为神"],[544.766,547.466,"然后就是希望他一直呃"],[547.466,550.066,"保佑庇护呃这帮老百姓"],[557.533,558.733,"胡公大帝你把我们这"],[558.733,561,"圣阳的这个烈火发扬了"],[561.4,562.366,"发扬出去了"],[562.6,563.8,"呃每年中秋"],[564.7,566.266,"跟重阳都是要练的"],[566.866,568.366,"这个中秋这个练练火呢"],[568.366,569.466,"就是为了纪念他"],[579.266,580.066,"哎你好"],[580.366,581.9,"是不是你要玩一下"],[582.1,582.9,"能"],[588.866,590.8,"好平呐"],[593.9,595,"啊"],[595.666,596.866,"现在我我已经退出了"],[596.866,598.333,"我在在旁边的"],[598.6,600.2,"我就安排一下就好了"],[600.2,600.566,"哦"],[600.566,602.133,"that's that's very good"],[602.266,606.466,"and he keeps everything in place it's very"],[607,607.8,"他叫"],[607.933,610,"辛苦是肯定辛苦的啊"],[610.366,613.2,"呃我们为了这个把这个东西的"],[613.4,614.766,"一点点传承下去"],[630.933,632.2,"我哋爸爸买嘅"],[646.5,648.766,"有朋自远方来"],[648.766,649.933,"不亦乐乎"],[650.2,652.933,"欢迎所有今天来到"],[652.933,654.966,"现场看焰火的朋友们"],[654.966,657.9,"特别是我们有一位呃远道"],[657.9,661,"而来的巴基斯坦的外国的友人"],[661.1,664.5,"相信神秘的焰火会让他终身难忘"],[668.933,671.2,"先有请我们的二奶奶啊"],[671.266,673.533,"给你们来一场呃舞蹈"],[684.3,684.566,"他们跳的"],[684.566,685.466,"比我好太多了"],[685.6,686.933,"我要哭了"],[692.9,694.366,"哦"],[694.733,696,"你知道在巴基斯坦"],[696,696.466,"那灯光"],[696.466,696.766,"灭了"],[696.766,697.666,"我们都说哦"],[699.966,700.6,"哦"],[700.6,701.733,"啊"],[701.766,702.866,"开心起来"],[703.4,705.6,"哦哦哦"],[708.066,711.9,"太不给力了"],[714,714.8,"啊"],[715.266,716,"重新来"],[716,717.466,"哦哦哦"],[717.933,723.066,"in China we we all happy when there's no battery no light"],[723.333,724.133,"light"],[724.733,730.4,"because it made our made our boring life have some change"],[730.566,732.4,"change OK OK"],[733.5,735.133,"in Pakistan it is the opposite"],[735.5,736.533,"when we have light"],[736.7,737.466,"we are happy"],[737.466,739.6,"because in Pakistan there is"],[740,742.733,"uh very much like no light no water"],[742.866,743.9,"感觉很热呀"],[743.933,745.766,"so it's bad if we have light"],[745.766,746.566,"we are happy"],[752.933,755.3,"i think it's more beautiful without the lights"],[756.5,758.266,"you see the true color of the fire"],[774.866,775.933,"莲回来了"],[778.333,781.8,"国家级非物质文化遗产磐安炼火"],[782.2,785.666,"它以赤脚踏过通红炭火的独特形式"],[786.066,787.7,"承载着驱灾逐疫"],[788.1,790.1,"祈福纳祥的美好愿景"],[790.333,792.366,"也体现了我们磐安人民"],[792.366,795.766,"不屈不挠勇敢无畏的精神品格"],[828.4,829.566,"养家的刀枪"],[829.733,830.5,"好"],[830.5,831.366,"全体就位"],[837.166,840.666,"小伙他端着一碗圣水"],[842.566,848.166,"是由我们的阿婆请来的圣水"],[856.166,859.366,"那么神圣的圣火即将开始"],[859.4,861.266,"我们向会徽"],[861.666,863.866,"关掉所有的灯光"],[863.966,866.133,"请所有的朋友们"],[867.366,874.333,"啊在最原始的黑暗中去观看一场最"],[874.333,879.3,"神圣的最神秘的最狂野的焰火"],[880.2,882.566,"用你们的掌声呐喊声"],[882.733,885.4,"给勇士们加油鼓励吧"],[886.266,887.066,"哦"],[887.966,890,"掌声呐喊声在哪里"],[890.566,891.366,"加油"],[892.266,893.066,"加油"],[894.166,895.7,"勇士们加油"],[898.366,899.866,"大家一起喊加油"],[899.866,900.666,"加油"],[905.333,906.6,"跟我一起喊"],[906.933,908.666,"勇士们威武"],[917.733,919.1,"看勇士们"],[919.133,921.1,"正为大家开"],[921.4,923.266,"开出一条活路"],[931.6,932.933,"走过火路"],[933.4,935.7,"未来的日子红红火火"],[937.133,938.3,"阖家欢乐"],[938.866,940.066,"呃呃"],[940.3,941.4,"i can't explain"],[943.2,944.533,"it's it's different"],[945.3,945.933,"呃 like"],[945.933,946.766,"i am excited"],[948.766,950.566,"手工火炉祝大家"],[950.966,952.466,"未来的日子里"],[952.533,953.9,"一路平坦"],[954.666,956,"无病无灾"],[965,965.733,"uh uh"],[965.733,966.166,"uh sifu"],[966.166,967.9,"uh uh when you go when you"],[968.2,972.2,"uh how do you walk uh uh knowing that it can burn you"],[972.2,973.666,"but how do you find the courage"],[974.8,976.166,"不痛的没痛的"],[976.733,977.966,"no feel no pain"],[978.3,979.1,"oh"],[980.7,981.766,"it's it's a great honor"],[981.766,984.2,"要有勇往直前的精神就不痛"],[985.066,988.3,"哎压倒一切的精神"],[988.5,990.2,"相信相信的力量"],[990.8,991.666,"相信的力量"],[991.7,992.5,"belief is belief"],[992.7,994.666,"belief oh oh oh yes yes"],[994.7,995.8,"belief is important"]],pause);
+const player=createPlayer(media,[],pause);
 const reader=createReader(media,[
   {
     "title": "武漢又合書舍：在時光滴答聲中遇見自己",
@@ -2050,8 +2065,9 @@ function preparePreview(n){
   screen.querySelector('video')?.pause();
   screen.querySelector('.film-loop')?.remove();
   if(!notes[n]||reduce)return;
-  const loop=document.createElement(n===2?'img':'video');loop.className='film-loop';loop.setAttribute('aria-hidden','true');
-  if(n===2){
+  const staticPreview=n===2&&!media('tease2.mp4');
+  const loop=document.createElement(staticPreview?'img':'video');loop.className='film-loop';loop.setAttribute('aria-hidden','true');
+  if(staticPreview){
     let id=0;const stills=['p13.webp','p1.webp','p19.webp','p3.webp','p21.webp','p5.webp'];
     loop.src=media(stills[0]);
     stillPulse=setInterval(()=>loop.src=media(stills[++id%stills.length]),4200);
