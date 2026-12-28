@@ -491,6 +491,9 @@ dialog.pf-player:not([open]),.pf-player [hidden] {display:none!important}
 .pf-msg {position:relative;font-size:14px;background:#090909c9;color:#fff;padding:.6em 1em;letter-spacing:.06em;border-radius:4px;pointer-events:none}
 .pf-player .pf-mode,.pf-direct{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;width:auto;height:38px;padding:0 .78em;color:#ccc;letter-spacing:.04em;text-decoration:none;font-size:13px;border-radius:5px}
 .pf-player .pf-mode{color:white}
+.pf-quality{font:inherit;font-size:13px;min-height:38px;padding:0 3px;background:#060606;border:none;border-radius:4px;color:white;cursor:pointer}
+@media(max-width:580px){.pf-quality{font-size:12px;padding:0}}
+@media(max-width:354px){.pf-quality{max-width:52px}.pf-player .pf-row:has(.pf-quality:not([hidden])) .pf-end{display:none}}
 .pf-direct:hover{background:#ffffff21;color:#fff}
 @media(max-width:580px){
   .pf-player .pf-mode,.pf-direct{font-size:12px;letter-spacing:0;padding:0 .5em}
